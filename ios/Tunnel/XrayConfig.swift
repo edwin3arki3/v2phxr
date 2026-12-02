@@ -10,10 +10,10 @@ enum XrayConfig {
     /// The DNS servers the phone is told to use. They are reached through the tunnel, where Xray answers for them.
     static let dnsServers = ["1.1.1.1", "8.8.8.8"]
 
-    static let privateRanges = [
-        "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "169.254.0.0/16", "127.0.0.0/8",
-        "fc00::/7", "fe80::/10", "::1/128",
-    ]
+    /// The phone itself and its link: never sent to the server
+    static let ownRanges = ["169.254.0.0/16", "127.0.0.0/8", "fe80::/10", "::1/128"]
+    /// The local network, which the user may keep direct or not
+    static let localRanges = ["10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "fc00::/7"]
 
     /// - Parameters:
     ///   - outbound: the server, as the core read it from the link
@@ -25,6 +25,7 @@ enum XrayConfig {
         link: ShareLink,
         appFragment: String?,
         addresses: [String],
+        exclusions: Exclusions,
         tunFD: Int32
     ) -> String? {
         var proxy = outbound
@@ -86,10 +87,21 @@ enum XrayConfig {
         // The phone's DNS questions are answered by the core, which asks through the server
         let ruleDNS: [String: Any] = ["type": "field", "inboundTag": ["tun"], "port": "53", "outboundTag": "dns-out"]
         let ruleDNSOut: [String: Any] = ["type": "field", "inboundTag": ["dns-in"], "outboundTag": "proxy"]
-        let rulePrivate: [String: Any] = ["type": "field", "ip": privateRanges, "outboundTag": "direct"]
+        // What the user excluded goes out directly: addresses by number, sites by the name the connection asks for
+        var directRanges = ownRanges + exclusions.addresses
+        if exclusions.localNetwork {
+            directRanges += localRanges
+        }
+        let rulePrivate: [String: Any] = ["type": "field", "ip": directRanges, "outboundTag": "direct"]
+        let excludedDomains = exclusions.domainRules
+        let ruleDomains: [String: Any] = ["type": "field", "domain": excludedDomains, "outboundTag": "direct"]
         // QUIC is refused so that apps fall back to TCP, which a proxy carries better and in less memory
         let ruleQUIC: [String: Any] = ["type": "field", "network": "udp", "port": "443", "outboundTag": "block"]
-        let rules: [Any] = [ruleDNS, ruleDNSOut, rulePrivate, ruleQUIC]
+        var rules: [Any] = [ruleDNS, ruleDNSOut, rulePrivate]
+        if !excludedDomains.isEmpty {
+            rules.append(ruleDomains)
+        }
+        rules.append(ruleQUIC)
         let routing: [String: Any] = ["domainStrategy": "AsIs", "rules": rules]
 
         let level: [String: Any] = ["connIdle": 120, "handshake": 6]

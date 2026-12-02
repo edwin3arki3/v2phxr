@@ -14,7 +14,6 @@ struct RoutingView: View {
     private let rules = [
         Rule(what: "Everything Else", detail: "All apps, IPv4 and IPv6", goes: "Server", symbol: "lock.shield", color: .accentColor),
         Rule(what: "Name Lookups", detail: "DNS is answered through the server, not by your network", goes: "Server", symbol: "magnifyingglass", color: .accentColor),
-        Rule(what: "Local Network", detail: "Printers, the router, AirPlay", goes: "Direct", symbol: "wifi", color: .secondary),
         Rule(what: "QUIC", detail: "UDP on port 443 is refused, so apps use TCP, which travels better", goes: "Blocked", symbol: "nosign", color: .red),
     ]
 
@@ -48,10 +47,13 @@ struct RoutingView: View {
                 }
 
                 Section {
-                    Label("Per-App Exclusion", systemImage: "app.dashed")
-                        .foregroundStyle(.secondary)
+                    NavigationLink {
+                        ExcludedView()
+                    } label: {
+                        Label("Excluded", systemImage: "arrow.uturn.right")
+                    }
                 } footer: {
-                    Text("iOS does not let an app like this leave single apps out of the VPN, so v2pher on iPhone does not offer it.")
+                    Text("Sites and addresses that go around the VPN, your local network among them. Apps cannot be excluded on iPhone: iOS allows that only on devices managed by an organisation.")
                 }
             }
             .listStyle(.insetGrouped)

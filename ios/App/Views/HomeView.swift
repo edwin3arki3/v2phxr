@@ -7,6 +7,7 @@ struct HomeView: View {
     @EnvironmentObject private var vpn: VPN
     @EnvironmentObject private var session: Session
     @EnvironmentObject private var account: Account
+    @EnvironmentObject private var exclusions: ExclusionStore
     @Binding var tab: AppTab
     @State private var confirmingSignOut = false
 
@@ -78,6 +79,16 @@ struct HomeView: View {
                     }
                     .buttonStyle(.plain)
                     .accessibilityHint("Opens the list of servers")
+                }
+
+                Section {
+                    NavigationLink {
+                        ExcludedView()
+                    } label: {
+                        LabeledContent("Excluded", value: "\(exclusions.value.count)")
+                    }
+                } footer: {
+                    Text("Sites and addresses that go around the VPN.")
                 }
 
                 Section("Connection") {
