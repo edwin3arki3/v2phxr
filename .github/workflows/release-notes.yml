@@ -2,11 +2,10 @@ name: Release notes
 
 # Keeps the desktop release pages in order:
 #  - puts docs/release-notes/v<version>.md onto the page of the current desktop release;
-#  - withdraws every older desktop release (makes it a draft, which only the repository's owners can see or
-#    download), so that only the current version can be downloaded. Nothing is deleted: a withdrawn release can be
-#    published again from its page.
-# The current version is the one in v2rayN/Directory.Build.props. Older releases are withdrawn only once the
-# current one is published, so there is never a moment without a download.
+#  - keeps every desktop release from v1.7.0 on downloadable, and withdraws the ones before it (makes them drafts,
+#    which only the repository's owners can see or download): those have no sign-in and cannot be held back by the
+#    required version set in the panel. Nothing is deleted.
+# The current version is the one in v2rayN/Directory.Build.props.
 #  - puts the newest Android app (the .apk files of the newest android-v* release) on the same page, so that
 #    Windows, Mac and Android are downloaded from one place, and withdraws the Android pages themselves.
 # iPhone builds go to TestFlight and have no files here.
@@ -92,28 +91,40 @@ jobs:
         gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --notes-file notes.md
         echo "$tag: notes written"
 
-    - name: Withdraw the older desktop releases
+    - name: Keep the right desktop releases downloadable
       if: steps.current.outputs.published == 'yes'
       run: |
         set -euo pipefail
         current="${{ steps.current.outputs.tag }}"
+        # The first version that needs an account and obeys the required version set in the panel. Everything from
+        # it on stays downloadable (an older one of these shows its update window); everything before it cannot be
+        # held back by the panel, so it is withdrawn.
+        first="v1.7.0"
         gh release list --repo "$GITHUB_REPOSITORY" --limit 200 --json tagName,isDraft \
-          -q '.[] | select(.isDraft | not) | .tagName' | while read -r tag; do
+          -q '.[] | "\(.tagName) \(.isDraft)"' | while read -r tag draft; do
           case "$tag" in
             android-v*)
               # The Android app is downloaded from the desktop release's page
-              gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --draft
-              echo "$tag: withdrawn, its files are on $current"
+              if [ "$draft" = "false" ]; then
+                gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --draft
+                echo "$tag: withdrawn, its files are on $current"
+              fi
               continue ;;
             v[0-9]*) ;;
             *) continue ;;
           esac
-          if [ "$tag" = "$current" ]; then
-            continue
-          fi
-          oldest="$(printf '%s\n%s\n' "$tag" "$current" | sort -V | head -1)"
-          if [ "$oldest" = "$tag" ]; then
-            gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --draft
-            echo "$tag: withdrawn"
+          oldest="$(printf '%s\n%s\n' "$tag" "$first" | sort -V | head -1)"
+          if [ "$tag" != "$first" ] && [ "$oldest" = "$tag" ]; then
+            if [ "$draft" = "false" ]; then
+              gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --draft
+              echo "$tag: withdrawn"
+            fi
+          elif [ "$draft" = "true" ] && [ "$tag" != "$current" ]; then
+            # Withdrawn earlier by mistake: back on the page, without becoming the latest
+            if git ls-remote --exit-code --tags origin "refs/tags/$tag" > /dev/null 2>&1; then
+              gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --draft=false --latest=false
+              echo "$tag: published again"
+            fi
           fi
         done
+        gh release edit "$current" --repo "$GITHUB_REPOSITORY" --latest
