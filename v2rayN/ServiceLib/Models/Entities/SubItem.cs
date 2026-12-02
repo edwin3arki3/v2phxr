@@ -1,0 +1,48 @@
+namespace ServiceLib.Models.Entities;
+
+public class SubItem
+{
+    [PrimaryKey]
+    public string Id { get; set; }
+
+    public string Remarks { get; set; }
+
+    public string Url { get; set; }
+
+    public string MoreUrl { get; set; }
+
+    // v2pher: other addresses of the same subscription, separated by commas, asked when the first gives nothing
+    public string? MirrorUrl { get; set; }
+
+    public bool Enabled { get; set; } = true;
+
+    public string UserAgent { get; set; } = string.Empty;
+
+    public string? RequestHeaders { get; set; }
+
+    public int Sort { get; set; }
+
+    public string? Filter { get; set; }
+
+    public int AutoUpdateInterval { get; set; }
+
+    public long UpdateTime { get; set; }
+
+    public string? ConvertTarget { get; set; }
+
+    public string? PrevProfile { get; set; }
+
+    public string? NextProfile { get; set; }
+
+    public int? PreSocksPort { get; set; }
+
+    public string? Memo { get; set; }
+
+    public ECoreType? CustomCoreType { get; set; }
+
+    public string? OverrideAddress { get; set; }
+
+    public int? OverridePort { get; set; }
+
+    public string? PreResolver { get; set; }
+}

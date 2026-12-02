@@ -1,0 +1,232 @@
+<Window
+    x:Class="v2rayN.Desktop.Views.QuickServerWindow"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:vms="clr-namespace:ServiceLib.ViewModels;assembly=ServiceLib"
+    Title="Server"
+    Width="620"
+    Height="720"
+    x:DataType="vms:QuickServerViewModel"
+    Background="#0B0B0C"
+    RequestedThemeVariant="Dark"
+    ShowInTaskbar="False"
+    WindowStartupLocation="CenterOwner"
+    mc:Ignorable="d">
+    <!--  v2pher: the editor of an SSH server, a MasterDNS tunnel or a DNSTT tunnel  -->
+    <Window.Styles>
+        <Style Selector="TextBlock.field">
+            <Setter Property="FontFamily" Value="{StaticResource VpUi}" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="FontWeight" Value="Medium" />
+            <Setter Property="Foreground" Value="#EDEBE6" />
+            <Setter Property="Margin" Value="0,0,0,6" />
+        </Style>
+        <Style Selector="TextBlock.hint">
+            <Setter Property="FontFamily" Value="{StaticResource VpUi}" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Foreground" Value="#9B9891" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="Margin" Value="0,6,0,0" />
+        </Style>
+        <Style Selector="StackPanel.group">
+            <Setter Property="Margin" Value="0,0,0,18" />
+        </Style>
+    </Window.Styles>
+    <DockPanel Margin="32,26,32,24">
+        <StackPanel Margin="0,0,0,20" DockPanel.Dock="Top">
+            <TextBlock
+                x:Name="txtKind"
+                Classes="vpLabel"
+                Text="SERVER" />
+            <TextBlock
+                x:Name="txtTitle"
+                Classes="vpTitle"
+                FontSize="32"
+                LetterSpacing="-1"
+                Text="Server" />
+            <TextBlock
+                x:Name="txtAbout"
+                Classes="vpSub" />
+        </StackPanel>
+
+        <!--  What is wrong, and Save  -->
+        <DockPanel Margin="0,16,0,0" DockPanel.Dock="Bottom">
+            <StackPanel
+                DockPanel.Dock="Right"
+                Orientation="Horizontal"
+                Spacing="8">
+                <Button
+                    x:Name="btnCancel"
+                    Classes="vp"
+                    Content="Cancel"
+                    IsCancel="True" />
+                <Button
+                    x:Name="btnSave"
+                    Classes="vp primary"
+                    Content="Save"
+                    IsDefault="True" />
+            </StackPanel>
+            <TextBlock
+                Margin="0,0,16,0"
+                VerticalAlignment="Center"
+                FontFamily="{StaticResource VpUi}"
+                FontSize="13"
+                Foreground="#FF8A6E"
+                Text="{Binding Error}"
+                TextWrapping="Wrap" />
+        </DockPanel>
+
+        <ScrollViewer>
+            <StackPanel Margin="0,0,14,0">
+                <StackPanel Classes="group">
+                    <TextBlock Classes="field" Text="Name" />
+                    <TextBox PlaceholderText="What to call this server" Text="{Binding Remarks}" />
+                </StackPanel>
+
+                <!--  The tunnel  -->
+                <StackPanel x:Name="panelTunnel">
+                    <StackPanel Classes="group">
+                        <TextBlock Classes="field" Text="Tunnel domain" />
+                        <TextBox PlaceholderText="t.example.com" Text="{Binding Domain}" />
+                        <TextBlock
+                            x:Name="hintDomain"
+                            Classes="hint"
+                            Text="The domain whose DNS queries reach your server." />
+                    </StackPanel>
+
+                    <StackPanel Classes="group">
+                        <TextBlock
+                            x:Name="labKey"
+                            Classes="field"
+                            Text="Key" />
+                        <TextBox Text="{Binding Key}" />
+                        <TextBlock
+                            x:Name="hintKey"
+                            Classes="hint" />
+                    </StackPanel>
+
+                    <StackPanel x:Name="panelMethod" Classes="group">
+                        <TextBlock Classes="field" Text="Encryption method" />
+                        <ComboBox x:Name="cmbMethod" HorizontalAlignment="Stretch" />
+                        <TextBlock Classes="hint" Text="The same method the server was set up with (DATA_ENCRYPTION_METHOD in its settings)." />
+                    </StackPanel>
+
+                    <StackPanel x:Name="panelMode" Classes="group">
+                        <TextBlock Classes="field" Text="How to reach the resolver" />
+                        <Border HorizontalAlignment="Left" Classes="segFrame">
+                            <StackPanel Orientation="Horizontal" Spacing="2">
+                                <Button
+                                    x:Name="btnDoh"
+                                    Classes="seg"
+                                    Content="DNS over HTTPS" />
+                                <Button
+                                    x:Name="btnDot"
+                                    Classes="seg"
+                                    Content="DNS over TLS" />
+                                <Button
+                                    x:Name="btnUdp"
+                                    Classes="seg"
+                                    Content="Plain UDP" />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+
+                    <StackPanel Classes="group">
+                        <TextBlock
+                            x:Name="labResolvers"
+                            Classes="field"
+                            Text="Resolvers" />
+                        <TextBox
+                            Height="84"
+                            AcceptsReturn="True"
+                            Text="{Binding Resolvers}"
+                            TextWrapping="Wrap" />
+                        <TextBlock
+                            x:Name="hintResolvers"
+                            Classes="hint" />
+                    </StackPanel>
+
+                    <StackPanel x:Name="panelInner" Classes="group">
+                        <TextBlock Classes="field" Text="What the tunnel leads to on the server" />
+                        <Border HorizontalAlignment="Left" Classes="segFrame">
+                            <StackPanel Orientation="Horizontal" Spacing="2">
+                                <Button
+                                    x:Name="btnInnerSocks"
+                                    Classes="seg"
+                                    Content="A SOCKS5 proxy" />
+                                <Button
+                                    x:Name="btnInnerSsh"
+                                    Classes="seg"
+                                    Content="An SSH server" />
+                            </StackPanel>
+                        </Border>
+                        <TextBlock Classes="hint" Text="A DNSTT server forwards the tunnel to one program. Choose the one yours forwards to." />
+                    </StackPanel>
+
+                    <StackPanel Classes="group">
+                        <TextBlock Classes="field" Text="Local port" />
+                        <TextBox
+                            Width="160"
+                            HorizontalAlignment="Left"
+                            Text="{Binding LocalPort}" />
+                        <TextBlock Classes="hint" Text="The port on this computer the tunnel opens. v2pher connects to it; a free one was chosen for you." />
+                    </StackPanel>
+                </StackPanel>
+
+                <!--  The SSH server's address  -->
+                <StackPanel x:Name="panelAddress">
+                    <Grid Margin="0,0,0,18" ColumnDefinitions="*,16,140">
+                        <StackPanel Grid.Column="0">
+                            <TextBlock Classes="field" Text="Address" />
+                            <TextBox PlaceholderText="203.0.113.10 or ssh.example.com" Text="{Binding Address}" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2">
+                            <TextBlock Classes="field" Text="Port" />
+                            <TextBox Text="{Binding Port}" />
+                        </StackPanel>
+                    </Grid>
+                </StackPanel>
+
+                <!--  Signing in over SSH  -->
+                <StackPanel x:Name="panelSsh">
+                    <Grid
+                        Margin="0,0,0,18"
+                        ColumnDefinitions="*,16,*">
+                        <StackPanel Grid.Column="0">
+                            <TextBlock Classes="field" Text="User name" />
+                            <TextBox Text="{Binding Username}" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2">
+                            <TextBlock Classes="field" Text="Password" />
+                            <TextBox PasswordChar="•" Text="{Binding Password}" />
+                        </StackPanel>
+                    </Grid>
+                    <StackPanel Classes="group">
+                        <TextBlock Classes="field" Text="Private key (instead of a password)" />
+                        <TextBox
+                            Height="84"
+                            AcceptsReturn="True"
+                            FontFamily="{StaticResource VpMono}"
+                            FontSize="12"
+                            PlaceholderText="-----BEGIN OPENSSH PRIVATE KEY-----"
+                            Text="{Binding PrivateKey}"
+                            TextWrapping="NoWrap" />
+                    </StackPanel>
+                    <StackPanel Classes="group">
+                        <TextBlock Classes="field" Text="Server's host key (optional)" />
+                        <TextBox PlaceholderText="ssh-ed25519 AAAA..." Text="{Binding HostKey}" />
+                        <TextBlock Classes="hint" Text="When set, v2pher connects only if the server shows this key. Leave it empty to accept the server's key as it is." />
+                    </StackPanel>
+                </StackPanel>
+
+                <TextBlock
+                    x:Name="txtProgram"
+                    Classes="hint"
+                    Foreground="#FFD21F"
+                    IsVisible="False" />
+            </StackPanel>
+        </ScrollViewer>
+    </DockPanel>
+</Window>

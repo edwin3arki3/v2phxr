@@ -1,0 +1,248 @@
+<Window
+    x:Class="v2rayN.Desktop.Views.RoutingRuleSettingWindow"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:dd="clr-namespace:v2rayN.Desktop.DesignData"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:resx="clr-namespace:ServiceLib.Resx;assembly=ServiceLib"
+    xmlns:vms="clr-namespace:ServiceLib.ViewModels;assembly=ServiceLib"
+    Title="Rule set"
+    Width="1000"
+    Height="720"
+    x:DataType="vms:RoutingRuleSettingViewModel"
+    Background="#0B0B0C"
+    Design.DataContext="{x:Static dd:DesignData.RoutingRuleSetting}"
+    RequestedThemeVariant="Dark"
+    ShowInTaskbar="False"
+    WindowStartupLocation="CenterScreen"
+    mc:Ignorable="d">
+    <!--  v2pher: the editor of one rule set: what it is called, a few settings, and its rules in the order they apply  -->
+    <Window.Styles>
+        <Style Selector="TextBlock.field">
+            <Setter Property="FontFamily" Value="{StaticResource VpUi}" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="FontWeight" Value="Medium" />
+            <Setter Property="Foreground" Value="#EDEBE6" />
+            <Setter Property="Margin" Value="0,0,0,6" />
+        </Style>
+        <Style Selector="TextBlock.hint">
+            <Setter Property="FontFamily" Value="{StaticResource VpUi}" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Foreground" Value="#9B9891" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="Margin" Value="0,6,0,0" />
+        </Style>
+        <Style Selector="DataGrid">
+            <Setter Property="HorizontalGridLinesBrush" Value="#1F1F21" />
+        </Style>
+    </Window.Styles>
+    <DockPanel Margin="32,26,32,24">
+        <StackPanel Margin="0,0,0,18" DockPanel.Dock="Top">
+            <TextBlock Classes="vpLabel" Text="ROUTING" />
+            <TextBlock
+                Classes="vpTitle"
+                FontSize="32"
+                LetterSpacing="-1"
+                Text="Rule set" />
+            <TextBlock Classes="vpSub" Text="Each rule sends matching traffic through the VPN, straight out, or nowhere. Rules apply from the top: the first one that matches decides." />
+        </StackPanel>
+
+        <StackPanel
+            Margin="0,16,0,0"
+            HorizontalAlignment="Right"
+            DockPanel.Dock="Bottom"
+            Orientation="Horizontal"
+            Spacing="8">
+            <Button
+                x:Name="btnCancel"
+                Classes="vp"
+                Content="Cancel"
+                IsCancel="True" />
+            <Button
+                x:Name="btnSave"
+                Classes="vp primary"
+                Content="Save the rule set"
+                IsDefault="True" />
+        </StackPanel>
+
+        <!--  What it is called, and its settings  -->
+        <StackPanel DockPanel.Dock="Top">
+            <Grid Margin="0,0,0,16" ColumnDefinitions="*,16,120,16,200,16,200">
+                <StackPanel Grid.Column="0">
+                    <TextBlock Classes="field" Text="Name" />
+                    <TextBox x:Name="txtRemarks" PlaceholderText="What to call this rule set" />
+                </StackPanel>
+                <StackPanel Grid.Column="2">
+                    <TextBlock Classes="field" Text="Place in the list" />
+                    <TextBox x:Name="txtSort" />
+                </StackPanel>
+                <StackPanel Grid.Column="4">
+                    <TextBlock Classes="field" Text="Domain strategy, Xray" />
+                    <ComboBox x:Name="cmbdomainStrategy" HorizontalAlignment="Stretch" />
+                </StackPanel>
+                <StackPanel Grid.Column="6">
+                    <TextBlock Classes="field" Text="Domain strategy, sing-box" />
+                    <ComboBox x:Name="cmbdomainStrategy4Singbox" HorizontalAlignment="Stretch" />
+                </StackPanel>
+            </Grid>
+
+            <Grid Margin="0,0,0,18" ColumnDefinitions="*,16,*">
+                <StackPanel Grid.Column="0">
+                    <TextBlock Classes="field" Text="Web address of the rules (optional)" />
+                    <TextBox x:Name="txtUrl" PlaceholderText="https://" />
+                    <TextBlock Classes="hint" Text="When set, the rules can be fetched from this address with Import, from web address." />
+                </StackPanel>
+                <StackPanel Grid.Column="2">
+                    <TextBlock Classes="field" Text="Folder of your own sing-box rule sets (optional)" />
+                    <DockPanel>
+                        <Button
+                            x:Name="btnBrowseCustomRulesetPath4Singbox"
+                            Margin="8,0,0,0"
+                            Classes="vp"
+                            Content="Browse"
+                            DockPanel.Dock="Right" />
+                        <TextBox x:Name="txtCustomRulesetPath4Singbox" />
+                    </DockPanel>
+                    <Button
+                        Margin="0,2,0,0"
+                        Padding="0"
+                        HorizontalAlignment="Left"
+                        Classes="vp quiet"
+                        Click="linkCustomRulesetPath4Singbox"
+                        Content="What is this for?" />
+                </StackPanel>
+            </Grid>
+        </StackPanel>
+
+        <!--  The rules  -->
+        <Border
+            Padding="0,12"
+            BorderBrush="#2E2E31"
+            BorderThickness="0,1,0,0"
+            DockPanel.Dock="Top">
+            <DockPanel>
+                <StackPanel
+                    DockPanel.Dock="Right"
+                    Orientation="Horizontal"
+                    Spacing="8">
+                    <Button
+                        x:Name="menuImportRulesFromFile"
+                        Classes="vp quiet"
+                        Content="Import from a file" />
+                    <Button
+                        x:Name="menuImportRulesFromClipboard"
+                        Classes="vp quiet"
+                        Content="Import from the clipboard" />
+                    <Button
+                        x:Name="menuImportRulesFromUrl"
+                        Classes="vp quiet"
+                        Content="Import from web address" />
+                    <Button
+                        x:Name="menuRuleAdd"
+                        Classes="vp primary"
+                        Content="Add a rule" />
+                </StackPanel>
+                <StackPanel VerticalAlignment="Center" Spacing="2">
+                    <TextBlock Classes="vpLabel" Text="RULES, IN THE ORDER THEY APPLY" />
+                    <TextBlock
+                        Classes="hint"
+                        Margin="0"
+                        Text="Double-click a rule to edit it. Right-click for moving and removing." />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <Border
+            Background="#101011"
+            BorderBrush="#2E2E31"
+            BorderThickness="1"
+            ClipToBounds="True"
+            CornerRadius="12">
+            <DataGrid
+                x:Name="lstRules"
+                AutoGenerateColumns="False"
+                Background="Transparent"
+                BorderThickness="0"
+                CanUserResizeColumns="True"
+                GridLinesVisibility="Horizontal"
+                HeadersVisibility="Column"
+                IsReadOnly="True"
+                ItemsSource="{Binding RulesItems}"
+                RowHeight="38">
+                <DataGrid.KeyBindings>
+                    <KeyBinding Command="{Binding RuleExportSelectedCmd}" Gesture="Ctrl+C" />
+                </DataGrid.KeyBindings>
+                <DataGrid.ContextMenu>
+                    <ContextMenu>
+                        <MenuItem x:Name="menuRuleAdd2" Header="{x:Static resx:ResUI.menuRuleAdd}" />
+                        <MenuItem
+                            x:Name="menuRuleRemove"
+                            Header="{x:Static resx:ResUI.menuRuleRemove}"
+                            InputGesture="Back" />
+                        <MenuItem
+                            x:Name="menuRuleSelectAll"
+                            Header="{x:Static resx:ResUI.menuSelectAll}"
+                            InputGesture="Ctrl+A" />
+                        <MenuItem x:Name="menuRuleExportSelected" Header="{x:Static resx:ResUI.menuRuleExportSelected}" />
+                        <Separator />
+                        <MenuItem
+                            x:Name="menuMoveTop"
+                            Header="{x:Static resx:ResUI.menuMoveTop}"
+                            InputGesture="T" />
+                        <MenuItem
+                            x:Name="menuMoveUp"
+                            Header="{x:Static resx:ResUI.menuMoveUp}"
+                            InputGesture="U" />
+                        <MenuItem
+                            x:Name="menuMoveDown"
+                            Header="{x:Static resx:ResUI.menuMoveDown}"
+                            InputGesture="D" />
+                        <MenuItem
+                            x:Name="menuMoveBottom"
+                            Header="{x:Static resx:ResUI.menuMoveBottom}"
+                            InputGesture="B" />
+                    </ContextMenu>
+                </DataGrid.ContextMenu>
+                <DataGrid.Columns>
+                    <DataGridCheckBoxColumn
+                        Width="60"
+                        Binding="{Binding Enabled}"
+                        Header="On" />
+                    <DataGridTextColumn
+                        Width="170"
+                        Binding="{Binding Remarks}"
+                        Header="Name" />
+                    <DataGridTextColumn
+                        Width="110"
+                        Binding="{Binding RuleTypeName}"
+                        Header="Applies to" />
+                    <DataGridTextColumn
+                        Width="120"
+                        Binding="{Binding OutboundTag}"
+                        Header="Goes to" />
+                    <DataGridTextColumn
+                        Width="*"
+                        Binding="{Binding Domains}"
+                        Header="Domains, IPs or programs" />
+                    <DataGridTextColumn
+                        Width="80"
+                        Binding="{Binding Port}"
+                        Header="Port" />
+                    <DataGridTextColumn
+                        Width="90"
+                        Binding="{Binding Protocols}"
+                        Header="Protocol" />
+                    <DataGridTextColumn
+                        Width="90"
+                        Binding="{Binding Network}"
+                        Header="Network" />
+                    <DataGridTextColumn
+                        Width="100"
+                        Binding="{Binding InboundTags}"
+                        Header="Inbound" />
+                </DataGrid.Columns>
+            </DataGrid>
+        </Border>
+    </DockPanel>
+</Window>

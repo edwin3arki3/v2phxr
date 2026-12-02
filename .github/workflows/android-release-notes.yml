@@ -1,0 +1,39 @@
+name: Android release notes
+
+# Puts the notes in docs/release-notes onto the Android release pages: docs/release-notes/android-v0.1.0.md is the
+# text of the release android-v0.1.0. Runs when such a file changes, and can be run by hand. A notes file with no
+# release yet is left for the release itself (android.yml), which uses the same file.
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'docs/release-notes/android-v*.md'
+      - '.github/workflows/android-release-notes.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  notes:
+    name: Write the notes onto the Android releases
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v7
+
+    - name: Update each Android release that has a notes file
+      run: |
+        set -euo pipefail
+        for file in docs/release-notes/android-v*.md; do
+          [ -f "$file" ] || continue
+          tag="$(basename "$file" .md)"
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --notes-file "$file"
+            echo "$tag: notes written"
+          else
+            echo "$tag: no release yet"
+          fi
+        done

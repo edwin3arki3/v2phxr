@@ -1,0 +1,129 @@
+<UserControl
+    x:Class="v2rayN.Desktop.Views.MsgView"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:avaloniaEdit="clr-namespace:AvaloniaEdit;assembly=AvaloniaEdit"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:dd="clr-namespace:v2rayN.Desktop.DesignData"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:resx="clr-namespace:ServiceLib.Resx;assembly=ServiceLib"
+    d:DesignHeight="450"
+    d:DesignWidth="800"
+    Design.DataContext="{x:Static dd:DesignData.Msg}"
+    mc:Ignorable="d">
+    <!--  v2pher: the log: what to show, then the lines on a panel of their own  -->
+    <DockPanel>
+        <Border
+            Padding="0,12"
+            BorderBrush="#2E2E31"
+            BorderThickness="0,1,0,0"
+            DockPanel.Dock="Top">
+            <DockPanel>
+                <StackPanel
+                    VerticalAlignment="Center"
+                    DockPanel.Dock="Right"
+                    Orientation="Horizontal"
+                    Spacing="8">
+                    <Button
+                        x:Name="btnCopy"
+                        Classes="vp"
+                        Click="menuMsgViewCopyAll_Click"
+                        Content="Copy all"
+                        ToolTip.Tip="{x:Static resx:ResUI.menuMsgViewCopyAll}" />
+                    <Button
+                        x:Name="btnClear"
+                        Classes="vp"
+                        Click="menuMsgViewClear_Click"
+                        Content="Clear"
+                        ToolTip.Tip="{x:Static resx:ResUI.menuMsgViewClear}" />
+                </StackPanel>
+                <StackPanel
+                    VerticalAlignment="Center"
+                    Orientation="Horizontal"
+                    Spacing="10">
+                    <Border Classes="segFrame">
+                        <StackPanel Orientation="Horizontal" Spacing="2">
+                            <Button
+                                x:Name="btnLevelAll"
+                                Classes="seg on"
+                                Content="Everything" />
+                            <Button
+                                x:Name="btnLevelWarn"
+                                Classes="seg"
+                                Content="Warnings and errors" />
+                            <Button
+                                x:Name="btnLevelError"
+                                Classes="seg"
+                                Content="Errors" />
+                        </StackPanel>
+                    </Border>
+                    <TextBox
+                        x:Name="cmbMsgFilter"
+                        Width="200"
+                        VerticalAlignment="Center"
+                        VerticalContentAlignment="Center"
+                        PlaceholderText="Find text in the lines"
+                        ToolTip.Tip="{x:Static resx:ResUI.MsgFilterTitle}" />
+                    <ToggleButton
+                        x:Name="togAutoRefresh"
+                        Margin="6,0,0,0"
+                        VerticalAlignment="Center"
+                        Classes="vpSwitch"
+                        Content="Live"
+                        IsChecked="True" />
+                    <ToggleButton
+                        x:Name="togScrollToEnd"
+                        Margin="6,0,0,0"
+                        VerticalAlignment="Center"
+                        Classes="vpSwitch"
+                        Content="Follow the newest line"
+                        IsChecked="True" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <Border
+            Padding="14,10,6,10"
+            Background="#101011"
+            BorderBrush="#2E2E31"
+            BorderThickness="1"
+            CornerRadius="12">
+        <avaloniaEdit:TextEditor
+            Name="txtMsg"
+            Background="Transparent"
+            FontFamily="{StaticResource VpMono}"
+            FontSize="12"
+            Foreground="#C9C6C0"
+            IsReadOnly="True"
+            VerticalScrollBarVisibility="Auto"
+            WordWrap="True">
+            <avaloniaEdit:TextEditor.Options>
+                <avaloniaEdit:TextEditorOptions AllowScrollBelowDocument="False" />
+            </avaloniaEdit:TextEditor.Options>
+            <avaloniaEdit:TextEditor.ContextFlyout>
+                <MenuFlyout>
+                    <MenuItem
+                        x:Name="menuMsgViewSelectAll"
+                        Click="menuMsgViewSelectAll_Click"
+                        Header="{x:Static resx:ResUI.menuMsgViewSelectAll}"
+                        InputGesture="Ctrl+A" />
+                    <MenuItem
+                        x:Name="menuMsgViewCopy"
+                        Click="menuMsgViewCopy_Click"
+                        Header="{x:Static resx:ResUI.menuMsgViewCopy}"
+                        InputGesture="Ctrl+C" />
+                    <MenuItem
+                        x:Name="menuMsgViewCopyAll"
+                        Click="menuMsgViewCopyAll_Click"
+                        Header="{x:Static resx:ResUI.menuMsgViewCopyAll}" />
+                    <MenuItem
+                        x:Name="menuMsgViewClear"
+                        Click="menuMsgViewClear_Click"
+                        Header="{x:Static resx:ResUI.menuMsgViewClear}" />
+                </MenuFlyout>
+            </avaloniaEdit:TextEditor.ContextFlyout>
+        </avaloniaEdit:TextEditor>
+        </Border>
+
+    </DockPanel>
+</UserControl>

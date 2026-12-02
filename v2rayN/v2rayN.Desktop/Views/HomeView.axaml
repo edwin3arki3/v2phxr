@@ -1,0 +1,815 @@
+<UserControl
+    x:Class="v2rayN.Desktop.Views.HomeView"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:ctl="clr-namespace:v2rayN.Desktop.Controls"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:vms="clr-namespace:ServiceLib.ViewModels;assembly=ServiceLib"
+    x:DataType="vms:HomeViewModel"
+    mc:Ignorable="d">
+    <!--  v2pher: the Home screen: the switch, the four connection checks, the globe, and the strip of facts  -->
+    <UserControl.Resources>
+        <FontFamily x:Key="UiFont">avares://v2pher/Assets/Fonts#Geist</FontFamily>
+        <FontFamily x:Key="MonoFont">avares://v2pher/Assets/Fonts#Geist Mono</FontFamily>
+        <ControlTemplate x:Key="BareButton" TargetType="Button">
+            <ContentPresenter
+                Background="{TemplateBinding Background}"
+                BorderBrush="{TemplateBinding BorderBrush}"
+                BorderThickness="{TemplateBinding BorderThickness}"
+                Content="{TemplateBinding Content}"
+                CornerRadius="{TemplateBinding CornerRadius}"
+                Padding="{TemplateBinding Padding}" />
+        </ControlTemplate>
+    </UserControl.Resources>
+    <UserControl.Styles>
+        <Style Selector="TextBlock.label">
+            <Setter Property="FontFamily" Value="{StaticResource MonoFont}" />
+            <Setter Property="FontSize" Value="10" />
+            <Setter Property="LetterSpacing" Value="0.8" />
+            <Setter Property="Foreground" Value="#9B9891" />
+        </Style>
+        <Style Selector="TextBlock.value">
+            <Setter Property="FontFamily" Value="{StaticResource MonoFont}" />
+            <Setter Property="FontSize" Value="17" />
+            <Setter Property="FontWeight" Value="Medium" />
+            <Setter Property="Foreground" Value="#EDEBE6" />
+            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+        </Style>
+        <Style Selector="Border.cell">
+            <Setter Property="BorderBrush" Value="#1F1F21" />
+            <Setter Property="BorderThickness" Value="1,0,0,0" />
+            <Setter Property="Padding" Value="18,0" />
+        </Style>
+        <Style Selector="Button.hop">
+            <Setter Property="BorderBrush" Value="#3D3D40" />
+        </Style>
+        <Style Selector="Button.hop.removable:pointerover">
+            <Setter Property="BorderBrush" Value="#FF5A36" />
+        </Style>
+        <Style Selector="Button.hop TextBlock.cross">
+            <Setter Property="Opacity" Value="0" />
+        </Style>
+        <Style Selector="Button.hop.removable:pointerover TextBlock.cross">
+            <Setter Property="Opacity" Value="1" />
+        </Style>
+        <Style Selector="TextBlock.step">
+            <Setter Property="FontFamily" Value="{StaticResource MonoFont}" />
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="FontWeight" Value="Medium" />
+            <Setter Property="LetterSpacing" Value="0.6" />
+            <Setter Property="Margin" Value="0,8,0,0" />
+        </Style>
+    </UserControl.Styles>
+
+    <ThemeVariantScope RequestedThemeVariant="Dark">
+        <Grid
+            Background="#0B0B0C"
+            ClipToBounds="True"
+            ColumnDefinitions="480,*"
+            RowDefinitions="Auto,*,64">
+
+            <!--  A leak: traffic going around the VPN  -->
+            <Border
+                x:Name="leakBar"
+                Grid.Row="0"
+                Grid.ColumnSpan="2"
+                Height="52"
+                Padding="48,0,20,0"
+                Background="#FFD21F"
+                IsVisible="False">
+                <DockPanel>
+                    <Button
+                        x:Name="btnLeakAgain"
+                        Height="36"
+                        Margin="8,0,0,0"
+                        Padding="8,0"
+                        VerticalAlignment="Center"
+                        Background="Transparent"
+                        Cursor="Hand"
+                        DockPanel.Dock="Right"
+                        Template="{StaticResource BareButton}">
+                        <TextBlock
+                            VerticalAlignment="Center"
+                            FontFamily="{StaticResource UiFont}"
+                            FontSize="13"
+                            FontWeight="Medium"
+                            Foreground="#0B0B0C"
+                            Text="Check again"
+                            TextDecorations="Underline" />
+                    </Button>
+                    <Button
+                        x:Name="btnLeakFix"
+                        Height="36"
+                        Padding="16,0"
+                        VerticalAlignment="Center"
+                        Background="#0B0B0C"
+                        CornerRadius="8"
+                        Cursor="Hand"
+                        DockPanel.Dock="Right"
+                        Template="{StaticResource BareButton}">
+                        <TextBlock
+                            VerticalAlignment="Center"
+                            FontFamily="{StaticResource UiFont}"
+                            FontSize="13"
+                            FontWeight="SemiBold"
+                            Foreground="#FFD21F"
+                            Text="Fix now" />
+                    </Button>
+                    <StackPanel
+                        VerticalAlignment="Center"
+                        Orientation="Horizontal"
+                        Spacing="14">
+                        <Path
+                            Width="20"
+                            Height="20"
+                            VerticalAlignment="Center"
+                            Data="M10,3 L18,17 L2,17 Z M10,8.5 L10,12.5 M10,14.8 L10,15"
+                            Stroke="#0B0B0C"
+                            StrokeJoin="Round"
+                            StrokeLineCap="Round"
+                            StrokeThickness="1.8" />
+                        <TextBlock
+                            x:Name="txtLeakTitle"
+                            VerticalAlignment="Center"
+                            FontFamily="{StaticResource UiFont}"
+                            FontSize="14"
+                            FontWeight="SemiBold"
+                            Foreground="#0B0B0C"
+                            Text="IP leak detected" />
+                        <TextBlock
+                            x:Name="txtLeak"
+                            VerticalAlignment="Center"
+                            FontFamily="{StaticResource UiFont}"
+                            FontSize="13"
+                            Foreground="#0B0B0C"
+                            TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+
+            <ctl:GlobeControl
+                x:Name="globe"
+                Grid.Row="1"
+                Grid.Column="1"
+                Margin="0,8,8,8" />
+
+            <!--  The left column  -->
+            <StackPanel
+                Grid.Row="1"
+                Grid.Column="0"
+                Margin="48,34,0,0"
+                Spacing="22">
+                <StackPanel Orientation="Horizontal" Spacing="9">
+                    <Ellipse
+                        x:Name="dotStatus"
+                        Width="7"
+                        Height="7"
+                        VerticalAlignment="Center"
+                        Fill="#6F6C66" />
+                    <TextBlock
+                        x:Name="txtStatus"
+                        VerticalAlignment="Center"
+                        Classes="label"
+                        FontSize="11" />
+                </StackPanel>
+
+                <StackPanel>
+                    <TextBlock
+                        x:Name="txtLine1"
+                        FontFamily="{StaticResource UiFont}"
+                        FontSize="22"
+                        Foreground="#9B9891" />
+                    <StackPanel
+                        Margin="0,2,0,0"
+                        Orientation="Horizontal"
+                        Spacing="16">
+                        <TextBlock
+                            x:Name="txtLine2"
+                            MaxWidth="360"
+                            VerticalAlignment="Center"
+                            FontFamily="{StaticResource UiFont}"
+                            FontSize="56"
+                            FontWeight="SemiBold"
+                            Foreground="#EDEBE6"
+                            LetterSpacing="-2.2"
+                            TextTrimming="CharacterEllipsis" />
+                        <Border
+                            x:Name="flagBox"
+                            Height="28"
+                            VerticalAlignment="Center"
+                            ClipToBounds="True"
+                            CornerRadius="3"
+                            IsVisible="False">
+                            <Image x:Name="imgFlag" Height="28" />
+                        </Border>
+                    </StackPanel>
+                    <TextBlock
+                        x:Name="txtSub"
+                        MaxWidth="390"
+                        Margin="0,10,0,0"
+                        HorizontalAlignment="Left"
+                        FontFamily="{StaticResource UiFont}"
+                        FontSize="14"
+                        Foreground="#9B9891"
+                        TextWrapping="Wrap" />
+                </StackPanel>
+
+                <!--  The switch  -->
+                <Button
+                    x:Name="btnSwitch"
+                    Width="248"
+                    Height="64"
+                    Padding="0"
+                    HorizontalAlignment="Left"
+                    Background="#141415"
+                    BorderBrush="#3D3D40"
+                    BorderThickness="1"
+                    CornerRadius="14"
+                    Cursor="Hand"
+                    Template="{StaticResource BareButton}">
+                    <Panel Width="246" Height="62">
+                        <TextBlock
+                            x:Name="txtSwitch"
+                            Margin="22,0"
+                            HorizontalAlignment="Right"
+                            VerticalAlignment="Center"
+                            FontFamily="{StaticResource MonoFont}"
+                            FontSize="12"
+                            FontWeight="Medium"
+                            Foreground="#EDEBE6"
+                            LetterSpacing="1.2" />
+                        <Border
+                            x:Name="knob"
+                            Width="52"
+                            Height="52"
+                            Margin="5,0,0,0"
+                            HorizontalAlignment="Left"
+                            VerticalAlignment="Center"
+                            Background="#EDEBE6"
+                            CornerRadius="10"
+                            RenderTransform="translateX(0px)">
+                            <Border.Transitions>
+                                <Transitions>
+                                    <TransformOperationsTransition
+                                        Easing="CubicEaseInOut"
+                                        Property="RenderTransform"
+                                        Duration="0:0:0.5" />
+                                    <BrushTransition Property="Background" Duration="0:0:0.35" />
+                                </Transitions>
+                            </Border.Transitions>
+                            <Panel>
+                                <Viewbox
+                                    x:Name="knobIcon"
+                                    Width="22"
+                                    Height="22">
+                                    <Canvas Width="24" Height="24">
+                                        <Path
+                                            x:Name="knobPath"
+                                            Data="M12,3.5 L12,11.5 M6.6,7.4 A7.6,7.6 0 1 0 17.4,7.4"
+                                            Stroke="#0B0B0C"
+                                            StrokeLineCap="Round"
+                                            StrokeThickness="2.2" />
+                                    </Canvas>
+                                </Viewbox>
+                                <Arc
+                                    x:Name="knobSpinner"
+                                    Width="30"
+                                    Height="30"
+                                    IsVisible="False"
+                                    StartAngle="0"
+                                    Stroke="#0B0B0C"
+                                    StrokeLineCap="Round"
+                                    StrokeThickness="2.4"
+                                    SweepAngle="110" />
+                            </Panel>
+                        </Border>
+                    </Panel>
+                </Button>
+
+                <!--  The four checks  -->
+                <StackPanel Width="404" HorizontalAlignment="Left" Spacing="10">
+                    <UniformGrid Columns="4">
+                        <StackPanel Margin="0,0,6,0">
+                            <Border x:Name="bar1" Height="4" Background="#2E2E31" />
+                            <TextBlock x:Name="lab1" Classes="step" Text="01 CORE" />
+                        </StackPanel>
+                        <StackPanel Margin="0,0,6,0">
+                            <Border x:Name="bar2" Height="4" Background="#2E2E31" />
+                            <TextBlock x:Name="lab2" Classes="step" Text="02 SERVER" />
+                        </StackPanel>
+                        <StackPanel Margin="0,0,6,0">
+                            <Border x:Name="bar3" Height="4" Background="#2E2E31" />
+                            <TextBlock x:Name="lab3" Classes="step" Text="03 HANDSHAKE" />
+                        </StackPanel>
+                        <StackPanel>
+                            <Border x:Name="bar4" Height="4" Background="#2E2E31" />
+                            <TextBlock x:Name="lab4" Classes="step" Text="04 INTERNET" />
+                        </StackPanel>
+                    </UniformGrid>
+                    <TextBlock
+                        x:Name="txtStepLine"
+                        FontFamily="{StaticResource UiFont}"
+                        FontSize="13"
+                        Foreground="#9B9891"
+                        TextWrapping="Wrap" />
+                </StackPanel>
+
+                <!--  What the switch turns on, and the excluded apps  -->
+                <StackPanel
+                    Height="28"
+                    Orientation="Horizontal"
+                    Spacing="18">
+                    <Button
+                        x:Name="chkProxy"
+                        Height="28"
+                        MinHeight="28"
+                        Padding="0"
+                        VerticalAlignment="Center"
+                        Background="Transparent"
+                        Cursor="Hand"
+                        Template="{StaticResource BareButton}">
+                        <StackPanel
+                            VerticalAlignment="Center"
+                            Orientation="Horizontal"
+                            Spacing="9">
+                            <Border
+                                x:Name="chkProxyBox"
+                                Width="16"
+                                Height="16"
+                                VerticalAlignment="Center"
+                                BorderBrush="#6F6C66"
+                                BorderThickness="1"
+                                CornerRadius="4">
+                                <Path
+                                    x:Name="chkProxyTick"
+                                    Width="10"
+                                    Height="10"
+                                    Data="M2,5.2 L4,7.2 L8,2.8"
+                                    Stroke="#0B0B0C"
+                                    StrokeJoin="Round"
+                                    StrokeLineCap="Round"
+                                    StrokeThickness="2" />
+                            </Border>
+                            <TextBlock
+                                VerticalAlignment="Center"
+                                FontFamily="{StaticResource UiFont}"
+                                FontSize="13"
+                                FontWeight="Medium"
+                                Foreground="#EDEBE6"
+                                Text="System proxy" />
+                        </StackPanel>
+                    </Button>
+                    <Button
+                        x:Name="chkTun"
+                        Height="28"
+                        MinHeight="28"
+                        Padding="0"
+                        VerticalAlignment="Center"
+                        Background="Transparent"
+                        Cursor="Hand"
+                        Template="{StaticResource BareButton}">
+                        <StackPanel
+                            VerticalAlignment="Center"
+                            Orientation="Horizontal"
+                            Spacing="9">
+                            <Border
+                                x:Name="chkTunBox"
+                                Width="16"
+                                Height="16"
+                                VerticalAlignment="Center"
+                                BorderBrush="#6F6C66"
+                                BorderThickness="1"
+                                CornerRadius="4">
+                                <Path
+                                    x:Name="chkTunTick"
+                                    Width="10"
+                                    Height="10"
+                                    Data="M2,5.2 L4,7.2 L8,2.8"
+                                    Stroke="#0B0B0C"
+                                    StrokeJoin="Round"
+                                    StrokeLineCap="Round"
+                                    StrokeThickness="2" />
+                            </Border>
+                            <TextBlock
+                                VerticalAlignment="Center"
+                                FontFamily="{StaticResource UiFont}"
+                                FontSize="13"
+                                FontWeight="Medium"
+                                Foreground="#EDEBE6"
+                                Text="TUN" />
+                        </StackPanel>
+                    </Button>
+                    <Border
+                        Width="1"
+                        Height="14"
+                        VerticalAlignment="Center"
+                        Background="#2E2E31" />
+                    <Button
+                        x:Name="btnExcluded"
+                        Height="28"
+                        MinHeight="28"
+                        Padding="0"
+                        VerticalAlignment="Center"
+                        Background="Transparent"
+                        Cursor="Hand"
+                        Template="{StaticResource BareButton}">
+                        <TextBlock
+                            x:Name="txtExcluded"
+                            VerticalAlignment="Center"
+                            FontFamily="{StaticResource UiFont}"
+                            FontSize="13"
+                            FontWeight="Medium"
+                            Foreground="#EDEBE6"
+                            TextDecorations="Underline" />
+                    </Button>
+                </StackPanel>
+
+                <!--  What the switch connects through: pick another server, or put several in a row  -->
+                <StackPanel
+                    Margin="0,-6,0,0"
+                    Orientation="Horizontal"
+                    Spacing="8">
+                    <Button
+                        x:Name="btnChange"
+                        Height="36"
+                        Padding="16,0"
+                        Background="Transparent"
+                        BorderBrush="#3D3D40"
+                        BorderThickness="1"
+                        CornerRadius="8"
+                        Cursor="Hand"
+                        Template="{StaticResource BareButton}">
+                        <TextBlock
+                            VerticalAlignment="Center"
+                            FontFamily="{StaticResource UiFont}"
+                            FontSize="13"
+                            FontWeight="Medium"
+                            Foreground="#EDEBE6"
+                            Text="Change server" />
+                    </Button>
+                    <Button
+                        x:Name="btnChain"
+                        Height="36"
+                        Padding="16,0"
+                        Background="Transparent"
+                        BorderBrush="#3D3D40"
+                        BorderThickness="1"
+                        CornerRadius="8"
+                        Cursor="Hand"
+                        Template="{StaticResource BareButton}"
+                        ToolTip.Tip="Go through one more server after this one. It connects at once; there is nothing to name or save first.">
+                        <TextBlock
+                            VerticalAlignment="Center"
+                            FontFamily="{StaticResource UiFont}"
+                            FontSize="13"
+                            FontWeight="Medium"
+                            Foreground="#EDEBE6"
+                            Text="Add a hop" />
+                    </Button>
+                    <Button
+                        x:Name="btnSaveChain"
+                        Height="36"
+                        Padding="16,0"
+                        Background="Transparent"
+                        BorderBrush="#3D3D40"
+                        BorderThickness="1"
+                        CornerRadius="8"
+                        Cursor="Hand"
+                        IsVisible="False"
+                        Template="{StaticResource BareButton}"
+                        ToolTip.Tip="Keep this chain as one of your servers, to pick again later.">
+                        <TextBlock
+                            VerticalAlignment="Center"
+                            FontFamily="{StaticResource UiFont}"
+                            FontSize="13"
+                            FontWeight="Medium"
+                            Foreground="#EDEBE6"
+                            Text="Save as preset" />
+                    </Button>
+                </StackPanel>
+
+                <!--  The route: the server in use, or the hops of the chain, in the order traffic takes them  -->
+                <StackPanel
+                    x:Name="routeBox"
+                    Width="404"
+                    Margin="0,-8,0,0"
+                    HorizontalAlignment="Left"
+                    IsVisible="False"
+                    Spacing="8">
+                    <TextBlock
+                        x:Name="txtRoute"
+                        Classes="label"
+                        Text="ROUTE" />
+                    <WrapPanel x:Name="routeStrip" />
+                </StackPanel>
+            </StackPanel>
+
+            <!--  How the globe is used, said once in small print  -->
+            <TextBlock
+                x:Name="txtGlobeHint"
+                Grid.Row="1"
+                Grid.Column="1"
+                Margin="0,0,24,10"
+                HorizontalAlignment="Right"
+                VerticalAlignment="Bottom"
+                Classes="label"
+                IsHitTestVisible="False"
+                Text="DRAG TO TURN   SCROLL TO ZOOM   CLICK A MARKER TO PICK A SERVER   DOUBLE-CLICK TO RESET" />
+
+            <!--  The servers of the country clicked on the globe  -->
+            <Border
+                x:Name="placePanel"
+                Grid.Row="1"
+                Grid.Column="1"
+                Width="340"
+                MaxHeight="420"
+                Margin="0,24,24,0"
+                Padding="16,14,10,12"
+                HorizontalAlignment="Right"
+                VerticalAlignment="Top"
+                Background="#141415"
+                BorderBrush="#3D3D40"
+                BorderThickness="1"
+                CornerRadius="12"
+                IsVisible="False">
+                <DockPanel>
+                    <DockPanel Margin="0,0,0,10" DockPanel.Dock="Top">
+                        <Button
+                            x:Name="btnPlaceClose"
+                            Height="28"
+                            MinHeight="28"
+                            Padding="8,0"
+                            Background="Transparent"
+                            Cursor="Hand"
+                            DockPanel.Dock="Right"
+                            Template="{StaticResource BareButton}">
+                            <TextBlock
+                                VerticalAlignment="Center"
+                                FontFamily="{StaticResource UiFont}"
+                                FontSize="13"
+                                Foreground="#9B9891"
+                                Text="Close" />
+                        </Button>
+                        <StackPanel Orientation="Horizontal" Spacing="9">
+                            <Border
+                                Height="16"
+                                VerticalAlignment="Center"
+                                ClipToBounds="True"
+                                CornerRadius="2">
+                                <Image x:Name="imgPlaceFlag" Height="16" />
+                            </Border>
+                            <TextBlock
+                                x:Name="txtPlaceTitle"
+                                VerticalAlignment="Center"
+                                Classes="label"
+                                FontSize="11" />
+                        </StackPanel>
+                    </DockPanel>
+                    <Button
+                        x:Name="btnPickNew"
+                        Height="36"
+                        Margin="0,8,6,0"
+                        HorizontalAlignment="Stretch"
+                        Background="Transparent"
+                        BorderBrush="#3D3D40"
+                        BorderThickness="1"
+                        CornerRadius="8"
+                        Cursor="Hand"
+                        DockPanel.Dock="Bottom"
+                        IsVisible="False"
+                        Template="{StaticResource BareButton}">
+                        <TextBlock
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Center"
+                            FontFamily="{StaticResource UiFont}"
+                            FontSize="13"
+                            FontWeight="Medium"
+                            Foreground="#EDEBE6"
+                            Text="Add a new server" />
+                    </Button>
+                    <TextBlock
+                        x:Name="txtPlaceFoot"
+                        Margin="0,8,0,0"
+                        DockPanel.Dock="Bottom"
+                        FontFamily="{StaticResource UiFont}"
+                        FontSize="12"
+                        Foreground="#9B9891"
+                        Text="Click a server to connect through it."
+                        TextWrapping="Wrap" />
+                    <ScrollViewer>
+                        <StackPanel x:Name="placeList" Spacing="6" />
+                    </ScrollViewer>
+                </DockPanel>
+            </Border>
+
+            <!--  Why it failed  -->
+            <Border
+                x:Name="failPanel"
+                Grid.Row="1"
+                Grid.Column="1"
+                Width="440"
+                Margin="0,0,30,14"
+                Padding="20,18,20,20"
+                HorizontalAlignment="Right"
+                VerticalAlignment="Bottom"
+                Background="#141415"
+                BorderBrush="#FF5A36"
+                BorderThickness="0,2,0,0"
+                CornerRadius="12"
+                IsVisible="False">
+                <StackPanel Spacing="12">
+                    <TextBlock
+                        x:Name="txtFailTitle"
+                        FontFamily="{StaticResource UiFont}"
+                        FontSize="17"
+                        FontWeight="SemiBold"
+                        Foreground="#EDEBE6"
+                        TextWrapping="Wrap" />
+                    <TextBlock
+                        x:Name="txtFailText"
+                        FontFamily="{StaticResource UiFont}"
+                        FontSize="13"
+                        Foreground="#C9C6C0"
+                        LineHeight="19"
+                        TextWrapping="Wrap" />
+                    <Border
+                        x:Name="failLogBox"
+                        Padding="12,9"
+                        Background="#0B0B0C"
+                        BorderBrush="#1F1F21"
+                        BorderThickness="1"
+                        CornerRadius="6">
+                        <SelectableTextBlock
+                            x:Name="txtFailLog"
+                            FontFamily="{StaticResource MonoFont}"
+                            FontSize="12"
+                            Foreground="#9B9891"
+                            TextWrapping="Wrap" />
+                    </Border>
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button
+                            x:Name="btnFailAdmin"
+                            Height="36"
+                            Padding="16,0"
+                            Background="#EDEBE6"
+                            CornerRadius="8"
+                            Cursor="Hand"
+                            IsVisible="False"
+                            Template="{StaticResource BareButton}">
+                            <TextBlock
+                                VerticalAlignment="Center"
+                                FontFamily="{StaticResource UiFont}"
+                                FontSize="13"
+                                FontWeight="SemiBold"
+                                Foreground="#0B0B0C"
+                                Text="Restart as administrator" />
+                        </Button>
+                        <Button
+                            x:Name="btnFailNoTun"
+                            Height="36"
+                            Padding="16,0"
+                            Background="Transparent"
+                            BorderBrush="#3D3D40"
+                            BorderThickness="1"
+                            CornerRadius="8"
+                            Cursor="Hand"
+                            IsVisible="False"
+                            Template="{StaticResource BareButton}">
+                            <TextBlock
+                                VerticalAlignment="Center"
+                                FontFamily="{StaticResource UiFont}"
+                                FontSize="13"
+                                FontWeight="Medium"
+                                Foreground="#EDEBE6"
+                                Text="Connect without TUN" />
+                        </Button>
+                        <Button
+                            x:Name="btnRetry"
+                            Height="36"
+                            Padding="16,0"
+                            Background="#EDEBE6"
+                            CornerRadius="8"
+                            Cursor="Hand"
+                            Template="{StaticResource BareButton}">
+                            <TextBlock
+                                VerticalAlignment="Center"
+                                FontFamily="{StaticResource UiFont}"
+                                FontSize="13"
+                                FontWeight="SemiBold"
+                                Foreground="#0B0B0C"
+                                Text="Retry" />
+                        </Button>
+                        <Button
+                            x:Name="btnFailServers"
+                            Height="36"
+                            Padding="16,0"
+                            Background="Transparent"
+                            BorderBrush="#3D3D40"
+                            BorderThickness="1"
+                            CornerRadius="8"
+                            Cursor="Hand"
+                            Template="{StaticResource BareButton}">
+                            <TextBlock
+                                VerticalAlignment="Center"
+                                FontFamily="{StaticResource UiFont}"
+                                FontSize="13"
+                                FontWeight="Medium"
+                                Foreground="#EDEBE6"
+                                Text="Open servers" />
+                        </Button>
+                        <Button
+                            x:Name="btnCopyLog"
+                            Height="36"
+                            Padding="16,0"
+                            Background="Transparent"
+                            BorderBrush="#3D3D40"
+                            BorderThickness="1"
+                            CornerRadius="8"
+                            Cursor="Hand"
+                            Template="{StaticResource BareButton}">
+                            <TextBlock
+                                VerticalAlignment="Center"
+                                FontFamily="{StaticResource UiFont}"
+                                FontSize="13"
+                                FontWeight="Medium"
+                                Foreground="#EDEBE6"
+                                Text="Copy details" />
+                        </Button>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <!--  The strip of facts  -->
+            <Border
+                Grid.Row="2"
+                Grid.ColumnSpan="2"
+                Padding="30,0"
+                Background="#0B0B0C"
+                BorderBrush="#1F1F21"
+                BorderThickness="0,1,0,0">
+                <Grid ColumnDefinitions="1.5*,1.1*,1*,1.2*,1.2*,0.7*,1.25*">
+                    <Border Grid.Column="0" Classes="cell">
+                        <StackPanel VerticalAlignment="Center" Spacing="6">
+                            <TextBlock x:Name="labIp" Classes="label" Text="PUBLIC IP" />
+                            <!--  A dock, not a stack: a stack would let a long address run into the next cell  -->
+                            <DockPanel>
+                                <Ellipse
+                                    x:Name="dotIp"
+                                    Width="7"
+                                    Height="7"
+                                    Margin="0,0,8,0"
+                                    VerticalAlignment="Center"
+                                    DockPanel.Dock="Left"
+                                    Fill="#6F6C66" />
+                                <TextBlock x:Name="valIp" Classes="value" />
+                            </DockPanel>
+                        </StackPanel>
+                    </Border>
+                    <Border Grid.Column="1" Classes="cell">
+                        <StackPanel VerticalAlignment="Center" Spacing="6">
+                            <TextBlock Classes="label" Text="EXIT LOCATION" />
+                            <TextBlock x:Name="valLocation" Classes="value" />
+                        </StackPanel>
+                    </Border>
+                    <Border Grid.Column="2" Classes="cell">
+                        <StackPanel VerticalAlignment="Center" Spacing="6">
+                            <TextBlock Classes="label" Text="CONNECTED FOR" />
+                            <TextBlock x:Name="valClock" Classes="value" />
+                        </StackPanel>
+                    </Border>
+                    <Border Grid.Column="3" Classes="cell">
+                        <StackPanel VerticalAlignment="Center" Spacing="6">
+                            <TextBlock
+                                x:Name="labDown"
+                                Classes="label"
+                                Text="DOWN" />
+                            <TextBlock x:Name="valDown" Classes="value" />
+                        </StackPanel>
+                    </Border>
+                    <Border Grid.Column="4" Classes="cell">
+                        <StackPanel VerticalAlignment="Center" Spacing="6">
+                            <TextBlock
+                                x:Name="labUp"
+                                Classes="label"
+                                Text="UP" />
+                            <TextBlock x:Name="valUp" Classes="value" />
+                        </StackPanel>
+                    </Border>
+                    <Border Grid.Column="5" Classes="cell">
+                        <StackPanel VerticalAlignment="Center" Spacing="6">
+                            <TextBlock Classes="label" Text="DELAY" />
+                            <TextBlock x:Name="valDelay" Classes="value" />
+                        </StackPanel>
+                    </Border>
+                    <Border Grid.Column="6" Classes="cell">
+                        <StackPanel VerticalAlignment="Center" Spacing="6">
+                            <TextBlock Classes="label" Text="LEAK CHECK" />
+                            <TextBlock x:Name="valLeak" Classes="value" />
+                        </StackPanel>
+                    </Border>
+                </Grid>
+            </Border>
+        </Grid>
+    </ThemeVariantScope>
+</UserControl>

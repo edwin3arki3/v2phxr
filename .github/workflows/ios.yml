@@ -1,0 +1,216 @@
+name: iOS
+
+# v2pher for iPhone (ios/).
+#   A push to main that touches ios/ builds the app without signing, to check that it compiles.
+#   A tag ios-v1.2.3 builds version 1.2.3, signs it and sends it to TestFlight.
+#
+# Signing is done by Xcode itself with an App Store Connect API key ("cloud signing"): no certificate or
+# provisioning profile is stored here. The tag build needs these repository secrets:
+#   ASC_KEY_ID       the key's id (10 characters)
+#   ASC_ISSUER_ID    the issuer id shown above the list of keys
+#   ASC_KEY_P8       the whole text of the downloaded AuthKey_XXXXXXXXXX.p8 file
+#   APPLE_TEAM_ID    the team id of the Apple Developer account (10 characters)
+# and, only when the app is not registered as com.v2pher.app, the repository variable
+#   IOS_BUNDLE_ID    the app's bundle id; the extension is <it>.tunnel and the App Group group.<it>
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'ios/**'
+      - '.github/workflows/ios.yml'
+    tags:
+      - 'ios-v*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+env:
+  # The core: Xray through libXray, as its own release builds it for Apple platforms (MIT; Xray-core is MPL-2.0)
+  LIBXRAY_VERSION: v26.11.9
+  LIBXRAY_SHA256: 7c58346709f1856782a48d8f9926fb815c8ad1bbaf9e5d9dec4ee0cd1f41ed6f
+
+jobs:
+  build:
+    name: Build
+    runs-on: macos-26
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: ios
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v7
+
+    - name: The core, from cache
+      id: core
+      uses: actions/cache@v4
+      with:
+        path: ios/Frameworks
+        key: libxray-apple-cgo-${{ env.LIBXRAY_VERSION }}-${{ env.LIBXRAY_SHA256 }}
+
+    - name: The core, downloaded
+      if: steps.core.outputs.cache-hit != 'true'
+      run: |
+        set -euo pipefail
+        work="$RUNNER_TEMP/libxray"
+        mkdir -p "$work"
+        curl -fsSL --retry 3 -o "$work/libxray.zip" \
+          "https://github.com/XTLS/libXray/releases/download/$LIBXRAY_VERSION/libxray-apple-cgo.zip"
+        echo "$LIBXRAY_SHA256  $work/libxray.zip" | shasum -a 256 -c -
+        unzip -q "$work/libxray.zip" -d "$work/out"
+        found="$(find "$work/out" -type d -name 'LibXray.xcframework' | head -n 1)"
+        test -n "$found"
+        mkdir -p Frameworks
+        rm -rf Frameworks/LibXray.xcframework
+        mv "$found" Frameworks/LibXray.xcframework
+        # Only the iPhone slice is linked; the others are megabytes the cache does not need
+        find Frameworks/LibXray.xcframework -mindepth 1 -maxdepth 1 -type d | sed 's/^/slice: /'
+
+    - name: What the core gives
+      run: |
+        set -euo pipefail
+        cat Frameworks/LibXray.xcframework/Info.plist
+        find Frameworks/LibXray.xcframework -maxdepth 3 | head -n 60
+        grep -rhn "CGoInvoke\|CGoFree" Frameworks/LibXray.xcframework --include='*.h' | head -n 20 || true
+        find Frameworks/LibXray.xcframework -name '*.modulemap' -exec cat {} \; | head -n 20
+        du -sh Frameworks/LibXray.xcframework/*
+
+    - name: The Xcode project
+      run: |
+        set -euo pipefail
+        brew install xcodegen
+        xcodegen generate
+        xcodebuild -version
+        xcodebuild -list -project v2pher.xcodeproj
+
+    - name: Version
+      id: version
+      run: |
+        set -euo pipefail
+        if [[ "$GITHUB_REF" == refs/tags/ios-v* ]]; then
+          echo "version=${GITHUB_REF_NAME#ios-v}" >> "$GITHUB_OUTPUT"
+          echo "release=true" >> "$GITHUB_OUTPUT"
+        else
+          echo "version=0.0.0" >> "$GITHUB_OUTPUT"
+          echo "release=false" >> "$GITHUB_OUTPUT"
+        fi
+
+    - name: Build without signing
+      if: steps.version.outputs.release != 'true'
+      run: |
+        set -euo pipefail
+        xcodebuild build \
+          -project v2pher.xcodeproj \
+          -scheme v2pher \
+          -configuration Release \
+          -destination 'generic/platform=iOS' \
+          -derivedDataPath build/derived \
+          CODE_SIGNING_ALLOWED=NO \
+          CODE_SIGNING_REQUIRED=NO \
+          CODE_SIGN_IDENTITY="" \
+          | tee build.log | grep -E "error|warning: unre|BUILD|\*\*|Linking|ld:" || true
+        tail -n 5 build.log
+        grep -q "BUILD SUCCEEDED" build.log
+        app="build/derived/Build/Products/Release-iphoneos/v2pher.app"
+        du -sh "$app" "$app/PlugIns/Tunnel.appex"
+        ls -la "$app/PlugIns/Tunnel.appex"
+
+    - name: Signing key
+      if: steps.version.outputs.release == 'true'
+      env:
+        ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+        ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      run: |
+        set -euo pipefail
+        missing=""
+        for name in ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8 APPLE_TEAM_ID; do
+          if [ -z "${!name}" ]; then missing="$missing $name"; fi
+        done
+        if [ -n "$missing" ]; then
+          echo "::error::These repository secrets are missing:$missing. See ios/README.md."
+          exit 1
+        fi
+        mkdir -p "$RUNNER_TEMP/keys"
+        printf '%s\n' "$ASC_KEY_P8" > "$RUNNER_TEMP/keys/AuthKey_${ASC_KEY_ID}.p8"
+        grep -q "BEGIN PRIVATE KEY" "$RUNNER_TEMP/keys/AuthKey_${ASC_KEY_ID}.p8" \
+          || { echo "::error::ASC_KEY_P8 is not the text of a .p8 key file (it must start with -----BEGIN PRIVATE KEY-----)."; exit 1; }
+
+    - name: Archive, signed
+      if: steps.version.outputs.release == 'true'
+      env:
+        ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+        ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        BUNDLE_ID: ${{ vars.IOS_BUNDLE_ID || 'com.v2pher.app' }}
+      run: |
+        set -euo pipefail
+        xcodebuild archive \
+          -project v2pher.xcodeproj \
+          -scheme v2pher \
+          -configuration Release \
+          -destination 'generic/platform=iOS' \
+          -archivePath build/v2pher.xcarchive \
+          -derivedDataPath build/derived \
+          -allowProvisioningUpdates \
+          -authenticationKeyPath "$RUNNER_TEMP/keys/AuthKey_${ASC_KEY_ID}.p8" \
+          -authenticationKeyID "$ASC_KEY_ID" \
+          -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
+          DEVELOPMENT_TEAM="$APPLE_TEAM_ID" \
+          APP_BUNDLE_ID="$BUNDLE_ID" \
+          MARKETING_VERSION="${{ steps.version.outputs.version }}" \
+          CURRENT_PROJECT_VERSION="${{ github.run_number }}" \
+          | tee build.log | grep -E "error|BUILD|ARCHIVE|\*\*|Signing|Provisioning" || true
+        tail -n 5 build.log
+        grep -q "ARCHIVE SUCCEEDED" build.log
+
+    - name: Send to TestFlight
+      if: steps.version.outputs.release == 'true'
+      env:
+        ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+        ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      run: |
+        set -euo pipefail
+        cat > build/export.plist <<EOF
+        <?xml version="1.0" encoding="UTF-8"?>
+        <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+        <plist version="1.0">
+        <dict>
+          <key>method</key><string>app-store-connect</string>
+          <key>destination</key><string>upload</string>
+          <key>signingStyle</key><string>automatic</string>
+          <key>teamID</key><string>${APPLE_TEAM_ID}</string>
+          <key>manageAppVersionAndBuildNumber</key><false/>
+          <key>uploadSymbols</key><true/>
+        </dict>
+        </plist>
+        EOF
+        xcodebuild -exportArchive \
+          -archivePath build/v2pher.xcarchive \
+          -exportOptionsPlist build/export.plist \
+          -exportPath build/export \
+          -allowProvisioningUpdates \
+          -authenticationKeyPath "$RUNNER_TEMP/keys/AuthKey_${ASC_KEY_ID}.p8" \
+          -authenticationKeyID "$ASC_KEY_ID" \
+          -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
+          | tee export.log
+        grep -q "EXPORT SUCCEEDED" export.log
+        echo "Version ${{ steps.version.outputs.version }} (build ${{ github.run_number }}) was sent to App Store Connect." >> "$GITHUB_STEP_SUMMARY"
+        echo "It appears under TestFlight after Apple has processed it, usually within 10 to 30 minutes." >> "$GITHUB_STEP_SUMMARY"
+
+    - name: The build log, when it failed
+      if: failure()
+      run: |
+        grep -n -B2 -A12 "error:" build.log | head -n 300 || true
+        tail -n 60 build.log || true
+
+    - name: Forget the key
+      if: always()
+      run: rm -rf "$RUNNER_TEMP/keys"

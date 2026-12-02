@@ -1,0 +1,274 @@
+<Window
+    x:Class="v2rayN.Desktop.Views.ChainBuilderWindow"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:vms="clr-namespace:ServiceLib.ViewModels;assembly=ServiceLib"
+    Title="Proxy chain"
+    Width="980"
+    Height="720"
+    x:DataType="vms:ChainBuilderViewModel"
+    Background="#0B0B0C"
+    RequestedThemeVariant="Dark"
+    ShowInTaskbar="False"
+    WindowStartupLocation="CenterOwner"
+    mc:Ignorable="d">
+    <!--  v2pher: the chain builder: the hops in the order traffic takes them, and the servers to add from  -->
+    <DockPanel Margin="32,26,32,24">
+        <StackPanel Margin="0,0,0,18" DockPanel.Dock="Top">
+            <TextBlock Classes="vpLabel" Text="PROXY CHAIN" />
+            <TextBlock
+                x:Name="txtTitle"
+                Classes="vpTitle"
+                FontSize="32"
+                LetterSpacing="-1"
+                Text="New proxy chain" />
+            <TextBlock Classes="vpSub" Text="Traffic goes through your servers one after the other. You connect to the first; sites see the last. Any server can be a hop: a config, a DNS tunnel, SSH, Aether, a group or another chain." />
+        </StackPanel>
+
+        <!--  What is wrong, and Save  -->
+        <DockPanel Margin="0,16,0,0" DockPanel.Dock="Bottom">
+            <StackPanel
+                DockPanel.Dock="Right"
+                Orientation="Horizontal"
+                Spacing="8">
+                <Button
+                    x:Name="btnCancel"
+                    Classes="vp"
+                    Content="Cancel"
+                    IsCancel="True" />
+                <Button
+                    x:Name="btnSave"
+                    Classes="vp primary"
+                    Content="Save the chain" />
+            </StackPanel>
+            <TextBlock
+                Margin="0,0,16,0"
+                VerticalAlignment="Center"
+                FontFamily="{StaticResource VpUi}"
+                FontSize="13"
+                Foreground="#FF8A6E"
+                Text="{Binding Error}"
+                TextWrapping="Wrap" />
+        </DockPanel>
+
+        <!--  The chain in one line  -->
+        <Border
+            Margin="0,14,0,0"
+            Padding="14,10"
+            Background="#101011"
+            BorderBrush="#2E2E31"
+            BorderThickness="1"
+            CornerRadius="8"
+            DockPanel.Dock="Bottom">
+            <StackPanel Spacing="4">
+                <TextBlock
+                    FontFamily="{StaticResource VpMono}"
+                    FontSize="12"
+                    Foreground="#EDEBE6"
+                    Text="{Binding Summary}"
+                    TextWrapping="Wrap" />
+                <TextBlock
+                    FontFamily="{StaticResource VpUi}"
+                    FontSize="12"
+                    Foreground="#9B9891"
+                    Text="{Binding CoreNote}"
+                    TextWrapping="Wrap" />
+            </StackPanel>
+        </Border>
+
+        <Grid ColumnDefinitions="*,28,360">
+            <!--  The chain  -->
+            <DockPanel Grid.Column="0">
+                <StackPanel Margin="0,0,0,14" DockPanel.Dock="Top">
+                    <TextBlock
+                        Margin="0,0,0,6"
+                        FontFamily="{StaticResource VpUi}"
+                        FontSize="13"
+                        FontWeight="Medium"
+                        Foreground="#EDEBE6"
+                        Text="Name" />
+                    <TextBox PlaceholderText="What to call this chain" Text="{Binding Remarks}" />
+                </StackPanel>
+
+                <Border
+                    Padding="0,10"
+                    BorderBrush="#2E2E31"
+                    BorderThickness="0,1,0,0"
+                    DockPanel.Dock="Top">
+                    <StackPanel Orientation="Horizontal" Spacing="10">
+                        <Border
+                            Width="8"
+                            Height="8"
+                            VerticalAlignment="Center"
+                            Background="#EDEBE6"
+                            CornerRadius="4" />
+                        <TextBlock
+                            VerticalAlignment="Center"
+                            Classes="vpLabel"
+                            Text="YOU" />
+                    </StackPanel>
+                </Border>
+
+                <Border
+                    Padding="0,10"
+                    DockPanel.Dock="Bottom">
+                    <StackPanel Orientation="Horizontal" Spacing="10">
+                        <Border
+                            Width="8"
+                            Height="8"
+                            VerticalAlignment="Center"
+                            Background="#35E07A"
+                            CornerRadius="4" />
+                        <TextBlock
+                            VerticalAlignment="Center"
+                            Classes="vpLabel"
+                            Text="THE INTERNET" />
+                    </StackPanel>
+                </Border>
+
+                <Panel>
+                    <TextBlock
+                        x:Name="txtEmpty"
+                        Margin="18,14,0,0"
+                        Classes="vpSub"
+                        Text="No hops yet. Press Add beside a server on the right: first the one you connect to, then the one to go through next." />
+                    <ScrollViewer>
+                        <ItemsControl ItemsSource="{Binding Hops}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vms:ChainHop">
+                                    <!--  A line down the left ties the hops together  -->
+                                    <Border
+                                        Margin="3,0,0,0"
+                                        Padding="18,0,0,10"
+                                        BorderBrush="#3D3D40"
+                                        BorderThickness="2,0,0,0">
+                                        <Border
+                                            Padding="14,12"
+                                            Background="#101011"
+                                            BorderBrush="#2E2E31"
+                                            BorderThickness="1"
+                                            CornerRadius="12">
+                                            <Grid ColumnDefinitions="Auto,*,Auto">
+                                                <TextBlock
+                                                    Grid.Column="0"
+                                                    Margin="0,0,14,0"
+                                                    VerticalAlignment="Center"
+                                                    FontFamily="{StaticResource VpMono}"
+                                                    FontSize="20"
+                                                    FontWeight="Medium"
+                                                    Foreground="#6F6C66"
+                                                    Text="{Binding NumberText}" />
+                                                <StackPanel
+                                                    Grid.Column="1"
+                                                    VerticalAlignment="Center"
+                                                    Spacing="3">
+                                                    <TextBlock Classes="vpName" Text="{Binding Name}" />
+                                                    <TextBlock Classes="vpMeta" Text="{Binding Kind}" />
+                                                    <TextBlock
+                                                        FontFamily="{StaticResource VpUi}"
+                                                        FontSize="12"
+                                                        Foreground="#9B9891"
+                                                        Text="{Binding Role}" />
+                                                </StackPanel>
+                                                <StackPanel
+                                                    Grid.Column="2"
+                                                    VerticalAlignment="Center"
+                                                    Orientation="Horizontal"
+                                                    Spacing="2">
+                                                    <Button
+                                                        Classes="vp quiet"
+                                                        Click="Up_Click"
+                                                        Content="Earlier"
+                                                        IsEnabled="{Binding NotFirst}" />
+                                                    <Button
+                                                        Classes="vp quiet"
+                                                        Click="Down_Click"
+                                                        Content="Later"
+                                                        IsEnabled="{Binding NotLast}" />
+                                                    <Button
+                                                        Classes="vp quiet"
+                                                        Click="Remove_Click"
+                                                        Content="Remove" />
+                                                </StackPanel>
+                                            </Grid>
+                                        </Border>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </Panel>
+            </DockPanel>
+
+            <!--  The servers to add from  -->
+            <Border
+                Grid.Column="2"
+                BorderBrush="#2E2E31"
+                BorderThickness="1"
+                CornerRadius="12">
+                <DockPanel>
+                    <Border
+                        Padding="8,6"
+                        BorderBrush="#1F1F21"
+                        BorderThickness="0,0,0,1"
+                        DockPanel.Dock="Top">
+                        <TextBox
+                            Background="Transparent"
+                            BorderThickness="0"
+                            PlaceholderText="Search your servers"
+                            Text="{Binding Search}" />
+                    </Border>
+                    <Button
+                        x:Name="btnNew"
+                        Margin="14,10,14,14"
+                        HorizontalAlignment="Stretch"
+                        Classes="vp"
+                        Content="Add a new server"
+                        DockPanel.Dock="Bottom"
+                        ToolTip.Tip="Pick the protocol, fill in what it needs, and it joins the end of the chain." />
+                    <TextBlock
+                        Margin="14,12,14,6"
+                        Classes="vpLabel"
+                        DockPanel.Dock="Top"
+                        FontSize="10"
+                        Text="YOUR SERVERS, ADD IN THE ORDER TO GO THROUGH" />
+                    <ScrollViewer>
+                        <ItemsControl ItemsSource="{Binding Available}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vms:ChainHop">
+                                    <Grid
+                                        Height="52"
+                                        Margin="14,0,6,0"
+                                        ColumnDefinitions="*,Auto">
+                                        <StackPanel
+                                            Grid.Column="0"
+                                            VerticalAlignment="Center"
+                                            Spacing="1">
+                                            <TextBlock
+                                                Classes="vpName"
+                                                FontSize="13"
+                                                Text="{Binding Name}" />
+                                            <TextBlock
+                                                Classes="vpMeta"
+                                                FontSize="11"
+                                                Text="{Binding Kind}" />
+                                        </StackPanel>
+                                        <Button
+                                            Grid.Column="1"
+                                            VerticalAlignment="Center"
+                                            Classes="vp quiet"
+                                            Click="Add_Click"
+                                            Content="Add"
+                                            Foreground="#EDEBE6" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </DockPanel>
+            </Border>
+        </Grid>
+    </DockPanel>
+</Window>

@@ -1,0 +1,139 @@
+<Window
+    x:Class="v2rayN.Desktop.Views.ExcludedAppsWindow"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:resx="clr-namespace:ServiceLib.Resx;assembly=ServiceLib"
+    xmlns:vms="clr-namespace:ServiceLib.ViewModels;assembly=ServiceLib"
+    Title="Excluded apps"
+    Width="940"
+    Height="600"
+    MinWidth="760"
+    MinHeight="420"
+    x:DataType="vms:ExcludedAppsViewModel"
+    ShowInTaskbar="False"
+    WindowStartupLocation="CenterScreen"
+    mc:Ignorable="d">
+    <!--  v2pher: apps that go around the VPN, each in system proxy mode, TUN mode, or both  -->
+    <DockPanel Margin="{StaticResource Margin8}">
+        <StackPanel
+            Margin="{StaticResource Margin4}"
+            HorizontalAlignment="Center"
+            DockPanel.Dock="Bottom"
+            Orientation="Horizontal">
+            <Button
+                x:Name="btnSave"
+                MinWidth="100"
+                Content="{x:Static resx:ResUI.TbConfirm}"
+                IsDefault="True" />
+            <Button
+                x:Name="btnCancel"
+                MinWidth="100"
+                Margin="{StaticResource MarginLr8}"
+                Content="{x:Static resx:ResUI.TbCancel}"
+                IsCancel="True" />
+        </StackPanel>
+
+        <StackPanel
+            Margin="{StaticResource Margin4}"
+            DockPanel.Dock="Top"
+            Spacing="6">
+            <ToggleSwitch
+                x:Name="togEnabled"
+                OffContent="Exclusions are off"
+                OnContent="Exclusions are on" />
+            <TextBlock
+                Opacity="0.75"
+                Text="Excluded apps go around the VPN and use your real IP. Tick where each app is excluded: when it uses the Windows system proxy, when its traffic is captured by TUN, or both."
+                TextWrapping="Wrap" />
+        </StackPanel>
+
+        <Grid Margin="{StaticResource Margin4}" ColumnDefinitions="3*,16,2*">
+            <DockPanel Grid.Column="0">
+                <TextBlock
+                    Margin="0,0,0,6"
+                    DockPanel.Dock="Top"
+                    FontWeight="SemiBold"
+                    Text="Excluded" />
+                <ListBox x:Name="lstApps" ItemsSource="{Binding Apps}">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="vms:ExcludedAppRow">
+                            <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto">
+                                <CheckBox
+                                    Grid.Column="0"
+                                    VerticalAlignment="Center"
+                                    IsChecked="{Binding Enabled}"
+                                    ToolTip.Tip="Exclude this app" />
+                                <StackPanel
+                                    Grid.Column="1"
+                                    Margin="{StaticResource MarginLr8}"
+                                    VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock
+                                        FontSize="12"
+                                        Opacity="0.65"
+                                        Text="{Binding Process}"
+                                        TextTrimming="CharacterEllipsis" />
+                                </StackPanel>
+                                <CheckBox
+                                    Grid.Column="2"
+                                    Margin="{StaticResource MarginLr8}"
+                                    VerticalAlignment="Center"
+                                    Content="System proxy"
+                                    IsChecked="{Binding InProxyMode}" />
+                                <CheckBox
+                                    Grid.Column="3"
+                                    Margin="{StaticResource MarginLr8}"
+                                    VerticalAlignment="Center"
+                                    Content="TUN"
+                                    IsChecked="{Binding InTunMode}" />
+                                <Button
+                                    Grid.Column="4"
+                                    VerticalAlignment="Center"
+                                    Click="Remove_Click"
+                                    Content="Remove" />
+                            </Grid>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </DockPanel>
+
+            <DockPanel Grid.Column="2">
+                <TextBlock
+                    Margin="0,0,0,6"
+                    DockPanel.Dock="Top"
+                    FontWeight="SemiBold"
+                    Text="Running now" />
+                <TextBox
+                    x:Name="txtFilter"
+                    Margin="0,0,0,6"
+                    DockPanel.Dock="Top"
+                    Watermark="Search running apps" />
+                <StackPanel
+                    Margin="0,6,0,0"
+                    DockPanel.Dock="Bottom"
+                    Orientation="Horizontal"
+                    Spacing="8">
+                    <Button x:Name="btnAdd" Content="Exclude selected" />
+                    <Button x:Name="btnBrowse" Content="Browse for .exe" />
+                    <Button x:Name="btnRefresh" Content="Refresh" />
+                </StackPanel>
+                <ListBox x:Name="lstRunning" ItemsSource="{Binding RunningApps}">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="vms:RunningAppItem">
+                            <StackPanel>
+                                <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                                <TextBlock
+                                    FontSize="12"
+                                    Opacity="0.65"
+                                    Text="{Binding Process}"
+                                    TextTrimming="CharacterEllipsis" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </DockPanel>
+        </Grid>
+    </DockPanel>
+</Window>

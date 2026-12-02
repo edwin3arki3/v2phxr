@@ -1,0 +1,5 @@
+# Made in CI: the Xcode project by XcodeGen, the core by the libXray release
+*.xcodeproj
+Frameworks/
+build/
+DerivedData/

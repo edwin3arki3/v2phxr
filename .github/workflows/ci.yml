@@ -1,0 +1,309 @@
+name: CI
+
+on:
+  push:
+    branches: [ main ]
+    tags: [ 'v*' ]
+    # The Android and iOS apps have their own workflows
+    paths-ignore:
+      - 'android/**'
+      - 'ios/**'
+      - 'docs/release-notes/android-*'
+      - 'docs/release-notes/ios-*'
+      - '.github/workflows/android.yml'
+      - '.github/workflows/ios.yml'
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Build the macOS apps of this release again and attach them to it, for example v1.5.1. Leave empty to only build.'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Tests
+    runs-on: ubuntu-latest
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v7
+      with:
+        submodules: 'recursive'
+
+    - name: Setup .NET
+      uses: actions/setup-dotnet@v6
+      with:
+        dotnet-version: '10.x'
+        dotnet-quality: 'ga'
+
+    - name: Test
+      run: dotnet test --project ./v2rayN/ServiceLib.Tests -c Release
+
+  windows:
+    name: Windows build (x64)
+    runs-on: windows-latest
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v7
+      with:
+        submodules: 'recursive'
+
+    - name: Setup .NET
+      uses: actions/setup-dotnet@v6
+      with:
+        dotnet-version: '10.x'
+        dotnet-quality: 'ga'
+
+    - name: Build updater
+      shell: bash
+      working-directory: ./v2rayN
+      run: dotnet publish ./AmazTool/AmazTool.csproj -c Release -r win-x64 -p:SelfContained=true -p:PublishTrimmed=true -p:EnableWindowsTargeting=true -o ../out
+
+    - name: Build app
+      shell: bash
+      working-directory: ./v2rayN
+      run: dotnet publish ./v2rayN.Desktop/v2rayN.Desktop.csproj -c Release -r win-x64 -p:SelfContained=true -p:EnableWindowsTargeting=true -p:IsAot=false -o ../out
+
+    - name: Upload build
+      uses: actions/upload-artifact@v7
+      with:
+        name: v2pher-windows-x64
+        path: out
+        if-no-files-found: error
+
+  package:
+    name: Windows download with cores
+    needs: windows
+    runs-on: ubuntu-latest
+    env:
+      PKG: v2pher-windows-64
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v7
+
+    - name: Restore the app build
+      uses: actions/download-artifact@v8
+      with:
+        name: v2pher-windows-x64
+        path: ${{ env.PKG }}
+
+    # The same bundle upstream ships: sing-box, mihomo and the other cores, with their support files
+    - name: Bundle the cores
+      run: |
+        set -euo pipefail
+        wget -nv -O core-bin.zip "https://github.com/2dust/v2rayN-core-bin/raw/refs/heads/master/v2rayN-windows-64.zip"
+        7z x -y core-bin.zip > /dev/null
+        cp -an v2rayN-windows-64/. "$PKG/"
+
+    - name: Bundle Xray
+      run: |
+        set -euo pipefail
+        wget -nv -O xray-core.zip "https://github.com/patterniha/Xray-core/releases/latest/download/Xray-windows-64.zip"
+        7z x -y -oxray-core xray-core.zip > /dev/null
+        mkdir -p "$PKG/bin/xray"
+        cp -f xray-core/xray* "$PKG/bin/xray/"
+        if [ -f xray-core/wintun.dll ]; then cp -f xray-core/wintun.dll "$PKG/bin/xray/"; fi
+
+    # The Aether core with its licence notices, and Psiphon's signed server list; a failed checksum or signature
+    # check fails the job (package-aether.sh)
+    - name: Bundle Aether
+      run: bash package-aether.sh "windows-64" "$PKG/bin"
+
+    # v2pher: the two DNS tunnel clients (TunnelHelperManager). MasterDNS's comes from its own release, at a fixed
+    # version and checked against the hash recorded here. DNSTT publishes no Windows program, so it is built here
+    # from its source at a fixed tag and commit. A failed check fails the job.
+    - name: Bundle the MasterDNS client
+      env:
+        MASTERDNS_TAG: v2026.11.18.210322-7198b45
+        MASTERDNS_SHA256: 168b6a3f88d49b7bb4856069c95cf2c487637e4123526a616f28e7958ea315ad
+      run: |
+        set -euo pipefail
+        wget -nv -O masterdns.zip "https://github.com/masterking32/MasterDnsVPN/releases/download/$MASTERDNS_TAG/MasterDnsVPN_Client_Windows_AMD64.zip"
+        echo "$MASTERDNS_SHA256  masterdns.zip" | sha256sum -c -
+        7z x -y -omasterdns-x masterdns.zip > /dev/null
+        mkdir -p "$PKG/bin/masterdns"
+        find masterdns-x -type f ! -name 'README*' -exec cp -f {} "$PKG/bin/masterdns/" \;
+        wget -nv -O "$PKG/bin/masterdns/LICENSE.txt" "https://raw.githubusercontent.com/masterking32/MasterDnsVPN/$MASTERDNS_TAG/LICENSE"
+        {
+          echo "MasterDnsVPN client $MASTERDNS_TAG, by MasterkinG32, under the MIT licence (LICENSE.txt)."
+          echo "Source: https://github.com/masterking32/MasterDnsVPN"
+        } > "$PKG/bin/masterdns/NOTICE.txt"
+        ls -la "$PKG/bin/masterdns"
+        ls "$PKG/bin/masterdns" | grep -qi 'exe$'
+
+    - name: Build the DNSTT client
+      env:
+        DNSTT_TAG: v1.20260501.0
+        DNSTT_COMMIT: 0c5c52a57d899c05428c116898941761a2ed83c2
+      run: |
+        set -euo pipefail
+        git clone --quiet https://www.bamsoftware.com/git/dnstt.git dnstt-src
+        git -C dnstt-src checkout --quiet "$DNSTT_TAG"
+        test "$(git -C dnstt-src rev-parse HEAD)" = "$DNSTT_COMMIT"
+        (cd dnstt-src && GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o ../dnstt-client.exe ./dnstt-client)
+        mkdir -p "$PKG/bin/dnstt"
+        cp dnstt-client.exe "$PKG/bin/dnstt/"
+        if [ -f dnstt-src/COPYING ]; then cp dnstt-src/COPYING "$PKG/bin/dnstt/COPYING.txt"; fi
+        {
+          echo "dnstt-client $DNSTT_TAG (commit $DNSTT_COMMIT), by David Fifield, in the public domain (COPYING.txt)."
+          echo "Built from source by this workflow. Source: https://www.bamsoftware.com/software/dnstt/"
+        } > "$PKG/bin/dnstt/NOTICE.txt"
+        ls -la "$PKG/bin/dnstt"
+
+    - name: Bundle the routing rule files
+      run: |
+        set -euo pipefail
+        wget -nv -O "$PKG/bin/geosite.dat" "https://github.com/Chocolate4U/Iran-v2ray-rules/releases/latest/download/geosite.dat"
+        wget -nv -O "$PKG/bin/geoip.dat" "https://github.com/Chocolate4U/Iran-v2ray-rules/releases/latest/download/geoip.dat"
+        mkdir -p "$PKG/bin/srss"
+        wget -nv -O "$PKG/bin/srss/geosite-category-ir.srs" "https://raw.githubusercontent.com/chocolate4u/Iran-sing-box-rules/rule-set/geosite-category-ir.srs"
+        wget -nv -O "$PKG/bin/srss/geoip-ir.srs" "https://raw.githubusercontent.com/chocolate4u/Iran-sing-box-rules/rule-set/geoip-ir.srs"
+
+    - name: List what is in the download
+      run: |
+        ls -la "$PKG" | head -40
+        find "$PKG/bin" -maxdepth 2 | sort | head -80
+        du -sh "$PKG"
+
+    - name: Upload the download
+      uses: actions/upload-artifact@v7
+      with:
+        name: v2pher-windows-64
+        path: ${{ env.PKG }}
+        if-no-files-found: error
+
+  # v2pher: the macOS app, for Apple silicon and for Intel. package-osx.sh adds the cores and wraps the app.
+  macos:
+    name: macOS app (${{ matrix.arch }})
+    # For a release (a tag), or when started by hand; a push to main does not build them
+    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+    runs-on: macos-latest
+    permissions:
+      contents: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: macos-arm64
+            rid: osx-arm64
+          - arch: macos-64
+            rid: osx-x64
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v7
+      with:
+        submodules: 'recursive'
+        ref: ${{ inputs.tag || github.ref }}
+
+    - name: Setup .NET
+      uses: actions/setup-dotnet@v6
+      with:
+        dotnet-version: '10.x'
+        dotnet-quality: 'ga'
+
+    - name: Setup Go
+      uses: actions/setup-go@v6
+      with:
+        go-version: 'stable'
+        cache: false
+
+    - name: Tools the packaging needs
+      run: brew install create-dmg p7zip wget
+
+    - name: Build updater
+      working-directory: ./v2rayN
+      run: dotnet publish ./AmazTool/AmazTool.csproj -c Release -r ${{ matrix.rid }} -p:SelfContained=true -p:PublishTrimmed=true -o ../out
+
+    - name: Build app
+      working-directory: ./v2rayN
+      run: dotnet publish ./v2rayN.Desktop/v2rayN.Desktop.csproj -c Release -r ${{ matrix.rid }} -p:SelfContained=true -p:IsAot=false -o ../out
+
+    - name: Package
+      run: |
+        set -euo pipefail
+        version="$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' v2rayN/Directory.Build.props | head -1)"
+        chmod +x package-osx.sh package-aether.sh
+        ./package-osx.sh "${{ matrix.arch }}" "$PWD/out" "$version"
+
+    - name: Upload the app
+      uses: actions/upload-artifact@v7
+      with:
+        name: v2pher-${{ matrix.arch }}
+        path: |
+          v2pher-${{ matrix.arch }}.dmg
+          v2pher-${{ matrix.arch }}.zip
+        if-no-files-found: error
+
+    # On a tag: the release is made by the release job from the Windows download; this build adds its files to
+    # it. It waits for the release to exist, in case this build finished first.
+    - name: Attach to the release
+      if: startsWith(github.ref, 'refs/tags/v') || inputs.tag != ''
+      env:
+        GH_TOKEN: ${{ github.token }}
+        GITHUB_REF_NAME: ${{ inputs.tag || github.ref_name }}
+      run: |
+        set -euo pipefail
+        for i in $(seq 1 60); do
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" "v2pher-${{ matrix.arch }}.dmg" "v2pher-${{ matrix.arch }}.zip" --repo "$GITHUB_REPOSITORY" --clobber
+            echo "attached to $GITHUB_REF_NAME"
+            exit 0
+          fi
+          sleep 30
+        done
+        echo "The release $GITHUB_REF_NAME did not appear within 30 minutes." >&2
+        exit 1
+
+  # A tag v<version> publishes the download as a GitHub release, named and versioned after the tag.
+  release:
+    name: Release
+    # Made from the Windows download as soon as that is ready. Each macOS build adds its own files to the release
+    # when it finishes (the macos job): GitHub's Mac machines are sometimes not to be had for hours, and the
+    # release does not wait on them.
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      PKG: v2pher-windows-64
+      GH_TOKEN: ${{ github.token }}
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v7
+
+    - name: Check that the tag is the version in the code
+      run: |
+        set -euo pipefail
+        version="$(grep -oPm1 '(?<=<Version>)[^<]+' v2rayN/Directory.Build.props)"
+        if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+          echo "The tag is $GITHUB_REF_NAME but v2rayN/Directory.Build.props says $version." >&2
+          exit 1
+        fi
+
+    - name: Restore the download
+      uses: actions/download-artifact@v8
+      with:
+        name: v2pher-windows-64
+        path: ${{ env.PKG }}
+
+    - name: Zip it
+      run: zip -qr "$PKG.zip" "$PKG"
+
+    - name: Publish the release
+      run: |
+        set -euo pipefail
+        files=("$PKG.zip")
+        notes="docs/release-notes/$GITHUB_REF_NAME.md"
+        if [ -f "$notes" ]; then
+          gh release create "$GITHUB_REF_NAME" "${files[@]}" --repo "$GITHUB_REPOSITORY" --title "v2pher $GITHUB_REF_NAME" --notes-file "$notes"
+        else
+          gh release create "$GITHUB_REF_NAME" "${files[@]}" --repo "$GITHUB_REPOSITORY" --title "v2pher $GITHUB_REF_NAME" --generate-notes
+        fi

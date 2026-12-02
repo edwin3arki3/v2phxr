@@ -1,0 +1,877 @@
+<UserControl
+    x:Class="v2rayN.Desktop.Views.ProfilesView"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:conv="using:v2rayN.Desktop.Converters"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:dd="clr-namespace:v2rayN.Desktop.DesignData"
+    xmlns:local="using:v2rayN.Desktop.Views"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:resx="clr-namespace:ServiceLib.Resx;assembly=ServiceLib"
+    xmlns:vms="clr-namespace:ServiceLib.ViewModels;assembly=ServiceLib"
+    x:Name="Root"
+    d:DesignHeight="450"
+    d:DesignWidth="800"
+    x:DataType="vms:ProfilesViewModel"
+    Design.DataContext="{x:Static dd:DesignData.Profiles}"
+    mc:Ignorable="d">
+    <UserControl.Resources>
+        <conv:DelayColorConverter x:Key="DelayColorConverter" />
+    </UserControl.Resources>
+    <UserControl.Styles>
+        <Style Selector="DataGrid">
+            <Setter Property="HorizontalGridLinesBrush" Value="#1F1F21" />
+        </Style>
+        <Style Selector="DataGridCell">
+            <Setter Property="FontSize" Value="13" />
+        </Style>
+        <!--  A card answers the pointer: it is something to click  -->
+        <Style Selector="Border.serverCard">
+            <Setter Property="Transitions">
+                <Transitions>
+                    <BrushTransition Property="Background" Duration="0:0:0.15" />
+                </Transitions>
+            </Setter>
+        </Style>
+        <Style Selector="Border.serverCard:pointerover">
+            <Setter Property="Background" Value="#17171A" />
+        </Style>
+    </UserControl.Styles>
+    <!--  v2pher: the Servers page: the heading, the ways to add a server, the groups and tests, then the list  -->
+    <Grid Background="#0B0B0C">
+        <DockPanel Margin="48,30,48,0">
+            <!--  The heading, and the two things done most: add a server, test them all  -->
+            <Grid
+                Margin="0,0,0,22"
+                ColumnDefinitions="*,Auto"
+                DockPanel.Dock="Top">
+                <StackPanel Grid.Column="0">
+                    <TextBlock Classes="vpLabel">
+                        <Run Text="{Binding ProfileItems.Count}" />
+                        <Run Text=" SERVERS IN THIS GROUP" />
+                    </TextBlock>
+                    <TextBlock Classes="vpTitle" Text="Servers" />
+                    <TextBlock Classes="vpSub" Text="Pick the server the switch on Home connects through." />
+                </StackPanel>
+                <StackPanel
+                    Grid.Column="1"
+                    Margin="24,0,0,0"
+                    VerticalAlignment="Bottom"
+                    Orientation="Horizontal"
+                    Spacing="8">
+                    <Button
+                        x:Name="btnSite"
+                        Classes="vp"
+                        Content="Check a site"
+                        ToolTip.Tip="Find out which of your servers open a site, such as reddit.com, and which opens it fastest." />
+                    <Button
+                        x:Name="btnFastRealPing"
+                        Classes="vp"
+                        Content="Test all"
+                        ToolTip.Tip="{x:Static resx:ResUI.menuFastRealPing}" />
+                    <Button
+                        x:Name="btnChain"
+                        Classes="vp"
+                        Content="Build a chain"
+                        ToolTip.Tip="Send traffic through two or more of your servers, one after the other: a config, then a DNS tunnel, then another config, in any order you set." />
+                    <Button
+                        x:Name="btnAddServer"
+                        Classes="vp primary"
+                        Content="Add a server" />
+                </StackPanel>
+            </Grid>
+
+            <!--  One row: which group on the left; finding, ordering and viewing on the right  -->
+            <Border
+                Margin="0,0,0,16"
+                Padding="0,12,0,0"
+                BorderBrush="#2E2E31"
+                BorderThickness="0,1,0,0"
+                DockPanel.Dock="Top">
+                <DockPanel>
+                    <StackPanel
+                        VerticalAlignment="Center"
+                        DockPanel.Dock="Right"
+                        Orientation="Horizontal"
+                        Spacing="8">
+                        <TextBox
+                            x:Name="txtServerFilter"
+                            Width="200"
+                            VerticalAlignment="Center"
+                            VerticalContentAlignment="Center"
+                            PlaceholderText="Search, then press Enter"
+                            ToolTip.Tip="{x:Static resx:ResUI.MsgServerTitle}" />
+                        <ComboBox
+                            x:Name="cmbSort"
+                            Width="170"
+                            VerticalAlignment="Center"
+                            ToolTip.Tip="The order of the cards" />
+                        <Border Classes="segFrame">
+                            <StackPanel Orientation="Horizontal" Spacing="2">
+                                <Button
+                                    x:Name="btnViewCards"
+                                    Classes="seg on"
+                                    Content="Cards" />
+                                <Button
+                                    x:Name="btnViewTable"
+                                    Classes="seg"
+                                    Content="Table" />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                    <StackPanel
+                        VerticalAlignment="Center"
+                        Orientation="Horizontal">
+                        <ListBox
+                            x:Name="lstGroup"
+                            VerticalAlignment="Center"
+                            Classes="chips"
+                            DisplayMemberBinding="{Binding Remarks}"
+                            ItemsSource="{Binding SubItems}">
+                            <ListBox.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <WrapPanel />
+                                </ItemsPanelTemplate>
+                            </ListBox.ItemsPanel>
+
+                            <ListBox.ContextMenu>
+                                <ContextMenu>
+                                    <MenuItem x:Name="menuSubEdit" Header="{x:Static resx:ResUI.menuSubEdit}" />
+                                    <MenuItem x:Name="menuSubAdd" Header="{x:Static resx:ResUI.menuSubAdd}" />
+                                    <MenuItem x:Name="menuSubDelete" Header="{x:Static resx:ResUI.menuSubDelete}" />
+                                </ContextMenu>
+                            </ListBox.ContextMenu>
+                        </ListBox>
+                        <!--  Groups are managed rarely: one quiet button holds it  -->
+                        <Button
+                            x:Name="btnGroups"
+                            VerticalAlignment="Center"
+                            Classes="vp quiet"
+                            Content="Manage groups">
+                            <Button.Flyout>
+                                <MenuFlyout>
+                                    <MenuItem x:Name="btnEditSub" Header="Edit the selected group" />
+                                    <MenuItem x:Name="btnAddSub" Header="Add a group or subscription" />
+                                </MenuFlyout>
+                            </Button.Flyout>
+                        </Button>
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+
+            <!--  Checking a site across the servers: the address, and what came of it  -->
+            <Border
+                x:Name="siteBar"
+                Margin="0,0,0,16"
+                Padding="14,12"
+                Background="#101011"
+                BorderBrush="#2E2E31"
+                BorderThickness="1"
+                CornerRadius="12"
+                DockPanel.Dock="Top"
+                IsVisible="False">
+                <DockPanel>
+                    <StackPanel
+                        DockPanel.Dock="Right"
+                        Orientation="Horizontal"
+                        Spacing="8">
+                        <Button
+                            x:Name="btnSiteGo"
+                            Classes="vp primary"
+                            Content="Check" />
+                        <Button
+                            x:Name="btnSiteDone"
+                            Classes="vp"
+                            Content="Done" />
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Spacing="12">
+                        <TextBlock
+                            VerticalAlignment="Center"
+                            Classes="vpLabel"
+                            Text="SITE" />
+                        <TextBox
+                            x:Name="txtSite"
+                            Width="260"
+                            VerticalAlignment="Center"
+                            PlaceholderText="reddit.com" />
+                        <TextBlock
+                            x:Name="txtSiteResult"
+                            MaxWidth="460"
+                            VerticalAlignment="Center"
+                            Classes="vpSub"
+                            Margin="0"
+                            FontSize="13"
+                            Text="Every server in this group is asked to open the site. The ones that can are listed first, fastest on top." />
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+
+            <!--  The table's own tools, shown with the table  -->
+            <StackPanel
+                x:Name="tableBar"
+                Margin="0,0,0,10"
+                DockPanel.Dock="Top"
+                IsVisible="False"
+                Orientation="Horizontal"
+                Spacing="8">
+                <Button
+                    x:Name="menuMixedTestServer"
+                    Classes="vp"
+                    Content="Test delay and speed"
+                    ToolTip.Tip="{x:Static resx:ResUI.menuMixedTestServer}" />
+                <Button
+                    x:Name="btnAutofitColumnWidth"
+                    Classes="vp quiet"
+                    Content="Fit columns"
+                    ToolTip.Tip="{x:Static resx:ResUI.menuProfileAutofitColumnWidth}" />
+                <TextBlock
+                    VerticalAlignment="Center"
+                    Classes="vpSub"
+                    Margin="6,0,0,0"
+                    FontSize="12"
+                    Text="Right-click a row for every action. Select several rows to test, move or remove them together." />
+            </StackPanel>
+
+            <Panel>
+            <!--  The cards  -->
+            <Panel x:Name="cardsHost">
+                <StackPanel
+                    x:Name="emptyNote"
+                    Margin="0,40,0,0"
+                    HorizontalAlignment="Center"
+                    IsVisible="False"
+                    Spacing="8">
+                    <TextBlock
+                        HorizontalAlignment="Center"
+                        Classes="vpName"
+                        FontSize="20"
+                        Text="No servers yet" />
+                    <TextBlock
+                        HorizontalAlignment="Center"
+                        Classes="vpSub"
+                        Margin="0"
+                        Text="Copy a server link and press Paste a link, or scan its QR code." />
+                </StackPanel>
+                <ScrollViewer>
+                    <StackPanel>
+                    <!--  Subscriptions: links that servers come from, kept up to date by themselves  -->
+                    <StackPanel x:Name="subsBox" IsVisible="False">
+                        <TextBlock
+                            Margin="0,0,0,10"
+                            Classes="vpLabel"
+                            Text="SUBSCRIPTIONS: SERVERS THAT COME FROM A LINK AND UPDATE BY THEMSELVES" />
+                        <ItemsControl x:Name="lstSubs" Margin="0,0,0,8">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <WrapPanel />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="local:SubCard">
+                                    <Border
+                                        Width="336"
+                                        Margin="0,0,16,16"
+                                        Padding="16,12,12,10"
+                                        Background="#101011"
+                                        BorderBrush="#2E2E31"
+                                        BorderThickness="1"
+                                        CornerRadius="12">
+                                        <StackPanel Spacing="6">
+                                            <TextBlock
+                                                Classes="vpName"
+                                                FontSize="15"
+                                                FontWeight="SemiBold"
+                                                Text="{Binding Name}" />
+                                            <TextBlock Classes="vpMeta" Text="{Binding Host}" />
+                                            <TextBlock
+                                                FontFamily="{StaticResource VpUi}"
+                                                FontSize="12"
+                                                Foreground="#9B9891"
+                                                Text="{Binding Facts}"
+                                                TextWrapping="Wrap" />
+                                            <StackPanel
+                                                Margin="0,4,0,0"
+                                                Orientation="Horizontal"
+                                                Spacing="4">
+                                                <Button
+                                                    Classes="vp"
+                                                    Click="SubUpdate_Click"
+                                                    Content="Update now" />
+                                                <Button
+                                                    Classes="vp quiet"
+                                                    Click="SubShow_Click"
+                                                    Content="Show" />
+                                                <Button
+                                                    Classes="vp quiet"
+                                                    Click="SubEdit_Click"
+                                                    Content="Edit"
+                                                    IsVisible="{Binding CanEdit}" />
+                                                <Button
+                                                    Classes="vp quiet"
+                                                    Click="SubRemove_Click"
+                                                    Content="Remove"
+                                                    IsVisible="{Binding CanEdit}" />
+                                            </StackPanel>
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+
+                    <!--  Saved chains: several servers linked in a row, each card showing its links  -->
+                    <StackPanel x:Name="chainsBox" IsVisible="False">
+                        <TextBlock
+                            Margin="0,0,0,10"
+                            Classes="vpLabel"
+                            Text="CHAINS: SERVERS LINKED IN A ROW" />
+                        <ItemsControl x:Name="lstChains" Margin="0,0,0,8">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <WrapPanel />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="local:ChainCard">
+                                    <Border
+                                        MinWidth="336"
+                                        MaxWidth="688"
+                                        Margin="0,0,16,16"
+                                        Padding="16,12,12,10"
+                                        Background="#101011"
+                                        BorderBrush="{Binding Card.Outline}"
+                                        BorderThickness="1"
+                                        Classes="serverCard"
+                                        CornerRadius="12"
+                                        Cursor="Hand"
+                                        PointerPressed="Chain_PointerPressed"
+                                        ToolTip.Tip="Click to connect through this chain.">
+                                        <StackPanel Spacing="10">
+                                            <Grid ColumnDefinitions="*,Auto">
+                                                <StackPanel
+                                                    Grid.Column="0"
+                                                    Orientation="Horizontal"
+                                                    Spacing="10">
+                                                    <TextBlock
+                                                        MaxWidth="360"
+                                                        VerticalAlignment="Center"
+                                                        Classes="vpName"
+                                                        FontSize="15"
+                                                        FontWeight="SemiBold"
+                                                        Text="{Binding Card.Name}" />
+                                                    <TextBlock
+                                                        VerticalAlignment="Center"
+                                                        Classes="vpLabel"
+                                                        FontSize="10"
+                                                        Text="{Binding CountText}" />
+                                                </StackPanel>
+                                                <Border
+                                                    Grid.Column="1"
+                                                    Margin="12,0,0,0"
+                                                    Padding="8,3"
+                                                    VerticalAlignment="Center"
+                                                    BorderBrush="#35E07A"
+                                                    BorderThickness="1"
+                                                    CornerRadius="5"
+                                                    IsVisible="{Binding Card.IsActive}">
+                                                    <TextBlock
+                                                        Classes="vpLabel"
+                                                        FontSize="10"
+                                                        Foreground="#35E07A"
+                                                        Text="IN USE" />
+                                                </Border>
+                                            </Grid>
+
+                                            <!--  The hops, linked in the order traffic takes them  -->
+                                            <ItemsControl ItemsSource="{Binding Hops}">
+                                                <ItemsControl.ItemsPanel>
+                                                    <ItemsPanelTemplate>
+                                                        <WrapPanel />
+                                                    </ItemsPanelTemplate>
+                                                </ItemsControl.ItemsPanel>
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate x:DataType="local:ChainHopChip">
+                                                        <StackPanel Margin="0,0,0,6" Orientation="Horizontal">
+                                                            <TextBlock
+                                                                Margin="8,0"
+                                                                VerticalAlignment="Center"
+                                                                FontSize="14"
+                                                                Foreground="#6F6C66"
+                                                                IsVisible="{Binding ShowArrow}"
+                                                                Text="&#x2192;" />
+                                                            <Border
+                                                                Height="28"
+                                                                Padding="9,0"
+                                                                Background="#17171A"
+                                                                BorderBrush="#2E2E31"
+                                                                BorderThickness="1"
+                                                                CornerRadius="8">
+                                                                <StackPanel
+                                                                    VerticalAlignment="Center"
+                                                                    Orientation="Horizontal"
+                                                                    Spacing="7">
+                                                                    <Image
+                                                                        Height="11"
+                                                                        VerticalAlignment="Center"
+                                                                        IsVisible="{Binding HasFlag}"
+                                                                        Source="{Binding Flag}" />
+                                                                    <TextBlock
+                                                                        MaxWidth="150"
+                                                                        VerticalAlignment="Center"
+                                                                        FontFamily="{StaticResource VpUi}"
+                                                                        FontSize="12"
+                                                                        FontWeight="Medium"
+                                                                        Foreground="#EDEBE6"
+                                                                        Text="{Binding Name}"
+                                                                        TextTrimming="CharacterEllipsis" />
+                                                                </StackPanel>
+                                                            </Border>
+                                                        </StackPanel>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+
+                                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                                <Button
+                                                    Classes="vp primary"
+                                                    Click="ChainUse_Click"
+                                                    Content="Use this chain"
+                                                    IsVisible="{Binding Card.NotActive}" />
+                                                <Button
+                                                    Classes="vp quiet"
+                                                    Click="ChainEdit_Click"
+                                                    Content="Edit" />
+                                                <Button
+                                                    Classes="vp quiet"
+                                                    Click="ChainRemove_Click"
+                                                    Content="Remove" />
+                                            </StackPanel>
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                    <TextBlock
+                        x:Name="txtServersLabel"
+                        Margin="0,4,0,10"
+                        Classes="vpLabel"
+                        IsVisible="False"
+                        Text="SERVERS" />
+                    <ItemsControl x:Name="lstCards" Margin="0,0,0,24">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="local:ServerCard">
+                                <Border
+                                    Width="336"
+                                    Margin="0,0,16,16"
+                                    Padding="18,16,18,14"
+                                    Background="#101011"
+                                    BorderBrush="{Binding Outline}"
+                                    BorderThickness="1"
+                                    Classes="serverCard"
+                                    CornerRadius="12"
+                                    Cursor="Hand"
+                                    PointerPressed="Card_PointerPressed"
+                                    ToolTip.Tip="Click to use this server. While connected, the connection moves to it.">
+                                    <StackPanel Spacing="12">
+                                        <!--  Where it is  -->
+                                        <Grid ColumnDefinitions="Auto,*,Auto">
+                                            <Border
+                                                Grid.Column="0"
+                                                Height="18"
+                                                Margin="0,0,9,0"
+                                                VerticalAlignment="Center"
+                                                ClipToBounds="True"
+                                                CornerRadius="2"
+                                                IsVisible="{Binding HasFlag}">
+                                                <Image Height="18" Source="{Binding Flag}" />
+                                            </Border>
+                                            <Border
+                                                Grid.Column="0"
+                                                Width="26"
+                                                Height="18"
+                                                Margin="0,0,9,0"
+                                                VerticalAlignment="Center"
+                                                BorderBrush="#3D3D40"
+                                                BorderThickness="1"
+                                                CornerRadius="2"
+                                                IsVisible="{Binding NoFlag}" />
+                                            <TextBlock
+                                                Grid.Column="1"
+                                                VerticalAlignment="Center"
+                                                Classes="vpLabel"
+                                                Text="{Binding Country}"
+                                                TextTrimming="CharacterEllipsis" />
+                                            <Border
+                                                Grid.Column="2"
+                                                Padding="8,3"
+                                                VerticalAlignment="Center"
+                                                BorderBrush="#35E07A"
+                                                BorderThickness="1"
+                                                CornerRadius="5"
+                                                IsVisible="{Binding IsActive}">
+                                                <TextBlock
+                                                    Classes="vpLabel"
+                                                    FontSize="10"
+                                                    Foreground="#35E07A"
+                                                    Text="IN USE" />
+                                            </Border>
+                                        </Grid>
+
+                                        <StackPanel Spacing="4">
+                                            <TextBlock
+                                                Classes="vpName"
+                                                FontSize="18"
+                                                FontWeight="SemiBold"
+                                                Text="{Binding Name}" />
+                                            <TextBlock Classes="vpMeta" Text="{Binding Meta}" />
+                                        </StackPanel>
+
+                                        <!--  Whether it is fit to connect through  -->
+                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <Ellipse
+                                                Width="8"
+                                                Height="8"
+                                                VerticalAlignment="Center"
+                                                Fill="{Binding StatusBrush}" />
+                                            <TextBlock
+                                                VerticalAlignment="Center"
+                                                FontFamily="{StaticResource VpUi}"
+                                                FontSize="13"
+                                                FontWeight="Medium"
+                                                Foreground="{Binding StatusBrush}"
+                                                Text="{Binding StatusText}" />
+                                        </StackPanel>
+
+                                        <!--  How much it was used  -->
+                                        <Border
+                                            Padding="0,10,0,0"
+                                            BorderBrush="#1F1F21"
+                                            BorderThickness="0,1,0,0">
+                                            <Grid ColumnDefinitions="*,*">
+                                                <StackPanel Grid.Column="0" Spacing="4">
+                                                    <TextBlock
+                                                        Classes="vpLabel"
+                                                        FontSize="10"
+                                                        Text="DATA USED" />
+                                                    <TextBlock
+                                                        FontFamily="{StaticResource VpMono}"
+                                                        FontSize="15"
+                                                        FontWeight="Medium"
+                                                        Foreground="#EDEBE6"
+                                                        Text="{Binding Used}" />
+                                                </StackPanel>
+                                                <StackPanel Grid.Column="1" Spacing="4">
+                                                    <TextBlock
+                                                        Classes="vpLabel"
+                                                        FontSize="10"
+                                                        Text="TIME CONNECTED" />
+                                                    <TextBlock
+                                                        FontFamily="{StaticResource VpMono}"
+                                                        FontSize="15"
+                                                        FontWeight="Medium"
+                                                        Foreground="#EDEBE6"
+                                                        Text="{Binding Time}" />
+                                                </StackPanel>
+                                            </Grid>
+                                        </Border>
+
+                                        <StackPanel Orientation="Horizontal" Spacing="6">
+                                            <Button
+                                                Classes="vp primary"
+                                                Click="CardUse_Click"
+                                                Content="Use this server"
+                                                IsVisible="{Binding NotActive}" />
+                                            <Button
+                                                Classes="vp"
+                                                Click="CardTest_Click"
+                                                Content="Test" />
+                                            <Button
+                                                Classes="vp quiet"
+                                                Click="CardEdit_Click"
+                                                Content="Edit" />
+                                            <Button
+                                                Classes="vp quiet"
+                                                Click="CardMore_Click"
+                                                Content="More" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    </StackPanel>
+                </ScrollViewer>
+            </Panel>
+
+            <DataGrid
+                x:Name="lstProfiles"
+                IsVisible="False"
+                AutoGenerateColumns="False"
+                Background="Transparent"
+                BorderThickness="0"
+                CanUserAddRows="False"
+                CanUserDeleteRows="False"
+                CanUserHideColumns="True"
+                CanUserReorderColumns="True"
+                CanUserResizeColumns="True"
+                Classes.InsetContent="True"
+                GridLinesVisibility="Horizontal"
+                HeadersVisibility="All"
+                IsReadOnly="False"
+                ItemsSource="{Binding ProfileItems}"
+                RowHeight="40"
+                ShowRowNumbers="True">
+                <DataGrid.KeyBindings>
+                    <KeyBinding Command="{Binding Export2ShareUrlCmd}" Gesture="Ctrl+C" />
+                    <KeyBinding Command="{Binding SetDefaultServerCmd}" Gesture="Enter" />
+                </DataGrid.KeyBindings>
+                <DataGrid.ContextMenu>
+                    <ContextMenu>
+                        <MenuItem
+                            x:Name="menuSetDefaultServer"
+                            Header="{x:Static resx:ResUI.menuSetDefaultServer}"
+                            InputGesture="Enter" />
+                        <MenuItem
+                            x:Name="menuEditServer"
+                            Header="{x:Static resx:ResUI.menuEditServer}"
+                            InputGesture="Ctrl+D" />
+                        <MenuItem x:Name="menuCopyServer" Header="{x:Static resx:ResUI.menuCopyServer}" />
+                        <MenuItem
+                            x:Name="menuRemoveServer"
+                            Header="{x:Static resx:ResUI.menuRemoveServer}"
+                            InputGesture="Back" />
+                        <MenuItem x:Name="menuRemoveDuplicateServer" Header="{x:Static resx:ResUI.menuRemoveDuplicateServer}" />
+                        <MenuItem x:Name="menuRemoveInvalidServerResult" Header="{x:Static resx:ResUI.menuRemoveInvalidServerResult}" />
+                        <Separator />
+                        <MenuItem
+                            x:Name="menuTcpingServer"
+                            Header="{x:Static resx:ResUI.menuTcpingServer}"
+                            InputGesture="Ctrl+O" />
+                        <MenuItem
+                            x:Name="menuRealPingServer"
+                            Header="{x:Static resx:ResUI.menuRealPingServer}"
+                            InputGesture="Ctrl+R" />
+                        <MenuItem
+                            x:Name="menuSpeedServer"
+                            Header="{x:Static resx:ResUI.menuSpeedServer}"
+                            InputGesture="Ctrl+T" />
+                        <MenuItem x:Name="menuUdpTestServer" Header="{x:Static resx:ResUI.menuUdpTestServer}" />
+                        <MenuItem x:Name="menuSortServerResult" Header="{x:Static resx:ResUI.menuSortServerResult}" />
+                        <Separator />
+                        <MenuItem
+                            x:Name="menuMoveToGroup"
+                            Header="{x:Static resx:ResUI.menuMoveToGroup}"
+                            ItemsSource="{Binding DataContext.SubItems, ElementName=Root}">
+                            <MenuItem.ItemTemplate>
+                                <DataTemplate>
+                                    <MenuItem
+                                        Command="{Binding DataContext.MoveToGroupCmd, ElementName=Root}"
+                                        CommandParameter="{Binding}"
+                                        Header="{Binding Remarks}" />
+                                </DataTemplate>
+                            </MenuItem.ItemTemplate>
+                        </MenuItem>
+                        <MenuItem Header="{x:Static resx:ResUI.menuMoveTo}">
+                            <MenuItem
+                                x:Name="menuMoveTop"
+                                Header="{x:Static resx:ResUI.menuMoveTop}"
+                                InputGesture="T" />
+                            <MenuItem
+                                x:Name="menuMoveUp"
+                                Header="{x:Static resx:ResUI.menuMoveUp}"
+                                InputGesture="U" />
+                            <MenuItem
+                                x:Name="menuMoveDown"
+                                Header="{x:Static resx:ResUI.menuMoveDown}"
+                                InputGesture="D" />
+                            <MenuItem
+                                x:Name="menuMoveBottom"
+                                Header="{x:Static resx:ResUI.menuMoveBottom}"
+                                InputGesture="B" />
+                        </MenuItem>
+                        <MenuItem
+                            x:Name="menuSelectAll"
+                            Header="{x:Static resx:ResUI.menuSelectAll}"
+                            InputGesture="Ctrl+A" />
+                        <Separator />
+                        <MenuItem
+                            x:Name="menuShareServer"
+                            Header="{x:Static resx:ResUI.menuShareServer}"
+                            InputGesture="Ctrl+F" />
+                        <MenuItem Header="{x:Static resx:ResUI.menuExportConfig}">
+                            <MenuItem x:Name="menuExport2ClientConfig" Header="{x:Static resx:ResUI.menuExport2ClientConfig}" />
+                            <MenuItem x:Name="menuExport2ClientConfigClipboard" Header="{x:Static resx:ResUI.menuExport2ClientConfigClipboard}" />
+                            <Separator />
+                            <MenuItem
+                                x:Name="menuExport2ShareUrl"
+                                Header="{x:Static resx:ResUI.menuExport2ShareUrl}"
+                                InputGesture="Ctrl+C" />
+                            <MenuItem x:Name="menuExport2ShareUrlBase64" Header="{x:Static resx:ResUI.menuExport2ShareUrlBase64}" />
+                            <MenuItem x:Name="menuExport2InnerUri" Header="{x:Static resx:ResUI.menuExport2InnerUri}" />
+                        </MenuItem>
+                        <Separator />
+                        <MenuItem Header="{x:Static resx:ResUI.menuGenGroupServer}">
+                            <MenuItem x:Name="menuGenGroupAllServer" Header="{x:Static resx:ResUI.menuAllServers}" />
+                            <MenuItem x:Name="menuGenGroupRegionServer" Header="{x:Static resx:ResUI.menuGenRegionGroup}" />
+                        </MenuItem>
+                    </ContextMenu>
+                </DataGrid.ContextMenu>
+
+                <DataGrid.Columns>
+                    <DataGridTextColumn
+                        Width="80"
+                        Binding="{Binding ConfigType}"
+                        Header="{x:Static resx:ResUI.LvServiceType}"
+                        IsReadOnly="True"
+                        Tag="ConfigType" />
+
+                    <DataGridTemplateColumn
+                        Header="{x:Static resx:ResUI.LvRemarks}"
+                        SortMemberPath="Remarks"
+                        Tag="Remarks">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <StackPanel Margin="{StaticResource MarginLr8}" Orientation="Horizontal">
+                                    <Border
+                                        Margin="0,0,10,0"
+                                        Padding="8,3"
+                                        VerticalAlignment="Center"
+                                        BorderBrush="#35E07A"
+                                        BorderThickness="1"
+                                        CornerRadius="5"
+                                        IsVisible="{Binding IsActive}">
+                                        <StackPanel Orientation="Horizontal" Spacing="6">
+                                            <Ellipse
+                                                Width="6"
+                                                Height="6"
+                                                VerticalAlignment="Center"
+                                                Fill="#35E07A" />
+                                            <TextBlock
+                                                VerticalAlignment="Center"
+                                                FontFamily="{StaticResource VpMono}"
+                                                FontSize="10"
+                                                Foreground="#35E07A"
+                                                LetterSpacing="0.8"
+                                                Text="ACTIVE" />
+                                        </StackPanel>
+                                    </Border>
+                                    <TextBlock
+                                        HorizontalAlignment="Center"
+                                        VerticalAlignment="Center"
+                                        Text="{Binding Remarks}" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+
+                    <DataGridTextColumn
+                        Width="120"
+                        Binding="{Binding Address}"
+                        Header="{x:Static resx:ResUI.LvAddress}"
+                        IsReadOnly="True"
+                        Tag="Address" />
+                    <DataGridTextColumn
+                        Width="60"
+                        Binding="{Binding Port}"
+                        Header="{x:Static resx:ResUI.LvPort}"
+                        IsReadOnly="True"
+                        Tag="Port" />
+                    <DataGridTextColumn
+                        Width="100"
+                        Binding="{Binding Network}"
+                        Header="{x:Static resx:ResUI.LvTransportProtocol}"
+                        IsReadOnly="True"
+                        Tag="Network" />
+                    <DataGridTextColumn
+                        Width="100"
+                        Binding="{Binding StreamSecurity}"
+                        Header="{x:Static resx:ResUI.LvTLS}"
+                        IsReadOnly="True"
+                        Tag="StreamSecurity" />
+                    <DataGridTextColumn
+                        Width="100"
+                        Binding="{Binding SubRemarks}"
+                        Header="{x:Static resx:ResUI.LvSubscription}"
+                        IsReadOnly="True"
+                        Tag="SubRemarks" />
+                    <DataGridTemplateColumn
+                        Header="{x:Static resx:ResUI.LvTestDelay}"
+                        SortMemberPath="Delay"
+                        Tag="DelayVal">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <TextBlock
+                                    Margin="{StaticResource MarginLr8}"
+                                    HorizontalAlignment="Right"
+                                    VerticalAlignment="Center"
+                                    Foreground="{Binding Delay, Converter={StaticResource DelayColorConverter}}"
+                                    Text="{Binding Path=DelayVal, Mode=OneWay}" />
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                    <DataGridTextColumn
+                        Width="100"
+                        Binding="{Binding SpeedVal}"
+                        Header="{x:Static resx:ResUI.LvTestSpeed}"
+                        IsReadOnly="True"
+                        Tag="SpeedVal" />
+
+                    <DataGridTemplateColumn
+                        Header="{x:Static resx:ResUI.LvTestIpInfo}"
+                        SortMemberPath="IpInfo"
+                        Tag="IpInfo">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <TextBlock
+                                    Margin="{StaticResource MarginLr8}"
+                                    VerticalAlignment="Center"
+                                    Text="{Binding Path=IpInfo, Mode=OneWay}">
+                                    <TextBlock.ContextMenu>
+                                        <ContextMenu>
+                                            <MenuItem
+                                                Click="CopyIpInfo_Click"
+                                                CommandParameter="{Binding IpInfo}"
+                                                Header="{x:Static resx:ResUI.menuEditCopy}" />
+                                        </ContextMenu>
+                                    </TextBlock.ContextMenu>
+                                </TextBlock>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+
+                    <DataGridTextColumn
+                        Width="100"
+                        Binding="{Binding TodayUp}"
+                        Header="{x:Static resx:ResUI.LvTodayUploadDataAmount}"
+                        IsReadOnly="True"
+                        Tag="TodayUp" />
+                    <DataGridTextColumn
+                        Width="100"
+                        Binding="{Binding TodayDown}"
+                        Header="{x:Static resx:ResUI.LvTodayDownloadDataAmount}"
+                        IsReadOnly="True"
+                        Tag="TodayDown" />
+                    <DataGridTextColumn
+                        Width="100"
+                        Binding="{Binding TotalUp}"
+                        Header="{x:Static resx:ResUI.LvTotalUploadDataAmount}"
+                        IsReadOnly="True"
+                        Tag="TotalUp" />
+                    <DataGridTextColumn
+                        Width="100"
+                        Binding="{Binding TotalDown}"
+                        Header="{x:Static resx:ResUI.LvTotalDownloadDataAmount}"
+                        IsReadOnly="True"
+                        Tag="TotalDown" />
+                </DataGrid.Columns>
+            </DataGrid>
+            </Panel>
+        </DockPanel>
+    </Grid>
+</UserControl>

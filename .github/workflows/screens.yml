@@ -1,0 +1,50 @@
+name: Screens
+
+# Also opens the real main window and every page, as a start-up check.
+# Draws the app's screens without a display and prints them into the log, so a change to the interface can be looked at.
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'v2rayN/v2rayN.Desktop/**'
+      - 'v2rayN/v2pher.Shots/**'
+      - 'v2rayN/ServiceLib/**'
+      - '.github/workflows/screens.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  screens:
+    name: Screenshots
+    runs-on: ubuntu-latest
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v7
+      with:
+        submodules: 'recursive'
+
+    - name: Setup .NET
+      uses: actions/setup-dotnet@v6
+      with:
+        dotnet-version: '10.x'
+        dotnet-quality: 'ga'
+
+    - name: Draw the screens
+      run: dotnet run --project ./v2rayN/v2pher.Shots -c Debug -- "$GITHUB_WORKSPACE/screens"
+
+    - name: Upload the screens
+      uses: actions/upload-artifact@v7
+      with:
+        name: screens
+        path: screens
+        if-no-files-found: warn
+
+    - name: Print the screens
+      run: |
+        for f in screens/*.png; do
+          echo "@@BEGIN $(basename "$f")"
+          base64 -w 180 "$f"
+          echo "@@END"
+        done

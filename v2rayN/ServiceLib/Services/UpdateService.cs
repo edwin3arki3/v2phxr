@@ -1,0 +1,645 @@
+namespace ServiceLib.Services;
+
+public partial class UpdateService(DownloadService downloadService, Config config, Func<bool, string, Task> updateFunc)
+{
+    private readonly Config? _config = config;
+    private readonly Func<bool, string, Task>? _updateFunc = updateFunc;
+    private static readonly string _tag = "UpdateService";
+
+    private GitHubReleaseSource ReleaseSource => field ??= new(downloadService, progress => UpdateFunc(false, GetProgressMsg(progress)));
+
+    public async Task CheckUpdateGuiN(bool preRelease, CancellationToken cancellationToken = default)
+    {
+        var url = string.Empty;
+        var fileName = string.Empty;
+
+        downloadService.UpdateCompleted += (sender2, args) =>
+        {
+            if (args.Success)
+            {
+                _ = UpdateFunc(false, ResUI.MsgDownloadV2rayCoreSuccessfully);
+                _ = UpdateFunc(true, Utils.UrlEncode(fileName));
+            }
+            else
+            {
+                _ = UpdateFunc(false, args.Msg);
+            }
+        };
+        downloadService.Error += (sender2, args) =>
+        {
+            var ex = args.GetException();
+            var message = ex.Message;
+            if (ex.InnerException != null)
+            {
+                message += " | " + ex.InnerException.Message;
+            }
+            _ = UpdateFunc(false, message);
+        };
+
+        await UpdateFunc(false, string.Format(ResUI.MsgStartUpdating, Global.AppName));
+        var result = await CheckUpdateAsync(ECoreType.v2rayN, preRelease, cancellationToken);
+        if (result.Success)
+        {
+            await UpdateFunc(false, string.Format(ResUI.MsgParsingSuccessfully, Global.AppName));
+            await UpdateFunc(false, result.Msg);
+
+            url = result.Url!;
+            fileName = Utils.GetTempPath(Utils.GetGuid());
+            await downloadService.DownloadFileAsync(new() { FileUrl = url, FilePath = fileName }, cancellationToken);
+        }
+        else
+        {
+            await UpdateFunc(false, result.Msg);
+        }
+    }
+
+    public async Task CheckUpdateCore(ECoreType type, bool preRelease, CancellationToken cancellationToken = default)
+    {
+        var url = string.Empty;
+        var fileName = string.Empty;
+
+        downloadService.UpdateCompleted += (sender2, args) =>
+        {
+            if (args.Success)
+            {
+                _ = UpdateFunc(false, ResUI.MsgDownloadV2rayCoreSuccessfully);
+                _ = UpdateFunc(false, ResUI.MsgUnpacking);
+
+                try
+                {
+                    _ = UpdateFunc(true, fileName);
+                }
+                catch (Exception ex)
+                {
+                    _ = UpdateFunc(false, ex.Message);
+                }
+            }
+            else
+            {
+                _ = UpdateFunc(false, args.Msg);
+            }
+        };
+        downloadService.Error += (sender2, args) =>
+        {
+            var ex = args.GetException();
+            var message = ex.Message;
+            if (ex.InnerException != null)
+            {
+                message += " | " + ex.InnerException.Message;
+            }
+            _ = UpdateFunc(false, message);
+        };
+
+        await UpdateFunc(false, string.Format(ResUI.MsgStartUpdating, type));
+        var result = await CheckUpdateAsync(type, preRelease, cancellationToken);
+        if (result.Success)
+        {
+            await UpdateFunc(false, string.Format(ResUI.MsgParsingSuccessfully, type));
+            await UpdateFunc(false, result.Msg);
+
+            url = result.Url!;
+            var ext = url.Contains(".tar.gz") ? ".tar.gz" : Path.GetExtension(url);
+            fileName = Utils.GetTempPath(Utils.GetGuid() + ext);
+            await downloadService.DownloadFileAsync(new() { FileUrl = url, FilePath = fileName }, cancellationToken);
+        }
+        else
+        {
+            if (!result.Msg.IsNullOrEmpty())
+            {
+                await UpdateFunc(false, result.Msg);
+            }
+        }
+    }
+
+    public async Task<UpdateResult> CheckHasUpdateOnly(ECoreType type, bool preRelease, CancellationToken cancellationToken = default)
+    {
+        if (!CoreInfoManager.Instance.IsCheckUpdateSupported(type))
+        {
+            return new UpdateResult(false, ResUI.MsgNotSupport);
+        }
+
+        var checkPreRelease = CoreInfoManager.Instance.GetCheckPreRelease(type, preRelease);
+        return await CheckUpdateAsync(type, checkPreRelease, cancellationToken);
+    }
+
+    public async Task<List<string>> CheckHasUpdateOnlyAll(CancellationToken cancellationToken = default)
+    {
+        var msgs = new List<string>();
+        foreach (var type in CoreInfoManager.Instance.GetCheckUpdateCoreTypes())
+        {
+            if (!(_config.CheckUpdateItem.SelectedCoreTypes?.Contains(type.ToString()) ?? true))
+            {
+                continue;
+            }
+
+            var preRelease = _config.CheckUpdateItem.CheckPreReleaseCoreTypes?.Contains(type.ToString()) ?? false;
+            var result = await CheckHasUpdateOnly(type, preRelease, cancellationToken);
+            if (result.Success && result.Version != null)
+            {
+                var msg = string.Format(ResUI.MsgCheckUpdateHasNewVersion, type == ECoreType.v2rayN ? Global.AppName : type.ToString(), result.Version);
+                msgs.Add(msg);
+                AppManager.Instance.SetLastCheckUpdateResult(type, msg);
+            }
+            else
+            {
+                AppManager.Instance.SetLastCheckUpdateResult(type, result.Msg);
+            }
+        }
+        return msgs;
+    }
+
+    public async Task UpdateGeoFileAll(CancellationToken cancellationToken = default)
+    {
+        var requests = new List<FileDownloadRequest>();
+        requests.AddRange(GetGeoFilesRequest());
+        requests.AddRange(GetOtherFilesRequest());
+        requests.AddRange(await GetSrsFileAllRequest());
+        // NOTE: srs files are more small, so we reverse the order to ensure a good download experience for the user.
+        requests.Reverse();
+        var installed = await DownloadGeoFiles(requests, cancellationToken);
+        if (installed)
+        {
+            await UpdateFunc(true, string.Format(ResUI.MsgDownloadGeoFileSuccessfully, "geo"));
+        }
+        else
+        {
+            await UpdateFunc(false, ResUI.OperationFailed);
+        }
+    }
+
+    #region CheckUpdate private
+
+    private async Task<UpdateResult> CheckUpdateAsync(ECoreType type, bool preRelease, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            var result = await GetRemoteVersion(type, preRelease, cancellationToken);
+            if (!result.Success || result.Version is null)
+            {
+                return result;
+            }
+            return await ParseDownloadUrl(type, result, cancellationToken);
+        }
+        catch (Exception ex)
+        {
+            Logging.SaveLog(_tag, ex);
+            await UpdateFunc(false, ex.Message);
+            return new UpdateResult(false, ex.Message);
+        }
+    }
+
+    private async Task<UpdateResult> GetRemoteVersion(ECoreType type, bool preRelease, CancellationToken cancellationToken = default)
+    {
+        var coreInfo = CoreInfoManager.Instance.GetCoreInfo(type);
+        if (coreInfo == null)
+        {
+            return new UpdateResult(false, "");
+        }
+
+        var tagName = await ReleaseSource.GetLatestTag(coreInfo, preRelease, cancellationToken);
+        if (string.IsNullOrEmpty(tagName))
+        {
+            return new UpdateResult(false, "");
+        }
+        return new UpdateResult(true, new SemanticVersion(tagName));
+    }
+
+    private static string GetProgressMsg(GitHubReleaseProgress progress)
+    {
+        // PattN: the app is named PattN, as in the other update messages
+        var name = progress.CoreType == ECoreType.v2rayN ? Global.AppName : progress.CoreType.ToString();
+        switch (progress.Stage)
+        {
+            case EGitHubReleaseStage.LatestRedirect:
+                return string.Format(ResUI.MsgCheckUpdateViaLatest, name);
+            case EGitHubReleaseStage.ReleasesApi:
+                return string.Format(ResUI.MsgCheckUpdateViaApi, name);
+            case EGitHubReleaseStage.ReleasesApiFailed:
+                return string.Format(ResUI.MsgCheckUpdateViaApiFailed, name);
+            case EGitHubReleaseStage.GitRefs:
+                return string.Format(ResUI.MsgCheckUpdateViaGitRefs, name);
+            case EGitHubReleaseStage.GitRefsFailed:
+                return string.Format(ResUI.MsgCheckUpdateViaGitRefsFailed, name);
+            default:
+                return string.Empty;
+        }
+    }
+
+    [GeneratedRegex(@"v?(?<version>\d+\.\d+\.\d+(?:-[0-9a-zA-Z.-]+)?(?:\+[0-9a-zA-Z.-]+)?)", RegexOptions.IgnoreCase)]
+    private static partial Regex SemVerRegex();
+
+    // PattN: with the reason, when Xray's copy could not be made equal to xray.exe to be asked (Windows): the check then
+    // gives that reason, in every caller, rather than offer an update for a version it could not read
+    private async Task<(SemanticVersion Version, string? Failure)> GetCoreVersion(ECoreType type, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            var coreInfo = CoreInfoManager.Instance.GetCoreInfo(type);
+            var filePath = string.Empty;
+            foreach (var name in coreInfo.CoreExes)
+            {
+                var vName = Utils.GetBinPath(Utils.GetExeName(name), coreInfo.CoreType.ToString());
+                if (File.Exists(vName))
+                {
+                    filePath = vName;
+                    break;
+                }
+            }
+
+            if (!File.Exists(filePath))
+            {
+                var msg = string.Format(ResUI.NotFoundCore, @"", "", "");
+                //ShowMsg(true, msg);
+                return (new SemanticVersion(""), null);
+            }
+
+            // PattN: Xray on Windows never runs as xray.exe, not even to tell its version: its copy is checked against
+            // xray.exe, made equal to it and asked, in one hold (CoreInfoManager.HoldXrayFilesAsync)
+            using var xrayFiles = coreInfo.CoreType == ECoreType.Xray && Utils.IsWindows()
+                ? await CoreInfoManager.HoldXrayFilesAsync()
+                : null;
+            filePath = CoreInfoManager.RunFileOf(coreInfo, filePath, out var runFailure);
+            if (filePath.IsNullOrEmpty())
+            {
+                return (new SemanticVersion(""), runFailure);
+            }
+
+            // PattN: an Xray that does not answer in time is stopped, rather than hold the files Xray's starts wait for
+            using var versionWait = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            if (xrayFiles != null)
+            {
+                versionWait.CancelAfter(TimeSpan.FromSeconds(10));
+            }
+            var result = await Utils.GetCliWrapOutput(filePath, coreInfo.VersionArg, versionWait.Token);
+            var echo = result ?? "";
+            var version = SemVerRegex().Match(echo).Groups["version"].Value;
+            return (new SemanticVersion(version), null);
+        }
+        catch (Exception ex)
+        {
+            Logging.SaveLog(_tag, ex);
+            await UpdateFunc(false, ex.Message);
+            return (new SemanticVersion(""), null);
+        }
+    }
+
+    private async Task<UpdateResult> ParseDownloadUrl(ECoreType type, UpdateResult result, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            var version = result.Version ?? new SemanticVersion(0, 0, 0);
+            var coreInfo = CoreInfoManager.Instance.GetCoreInfo(type);
+            var coreUrl = await GetUrlFromCore(coreInfo) ?? string.Empty;
+            SemanticVersion curVersion;
+            string message;
+            string? url;
+            switch (type)
+            {
+                case ECoreType.v2fly:
+                case ECoreType.Xray:
+                case ECoreType.v2fly_v5:
+                case ECoreType.mihomo:
+                case ECoreType.aether: // PattN: its download URLs name the tag as it is, v2.3.2
+                    {
+                        (curVersion, var versionFailure) = await GetCoreVersion(type, cancellationToken);
+                        if (versionFailure != null)
+                        {
+                            return new UpdateResult(false, versionFailure);
+                        }
+                        message = string.Format(ResUI.IsLatestCore, type, curVersion.ToStandardVersionString("v"));
+                        url = string.Format(coreUrl, version);
+                        break;
+                    }
+
+                case ECoreType.sing_box:
+                    {
+                        (curVersion, var versionFailure) = await GetCoreVersion(type, cancellationToken);
+                        if (versionFailure != null)
+                        {
+                            return new UpdateResult(false, versionFailure);
+                        }
+                        message = string.Format(ResUI.IsLatestCore, type, curVersion.ToStandardVersionString("v"));
+                        url = string.Format(coreUrl, version, version.ToString().RemovePrefix("v"));
+                        break;
+                    }
+                case ECoreType.v2rayN:
+                    {
+                        curVersion = new SemanticVersion(Utils.GetVersionInfo());
+                        message = string.Format(ResUI.IsLatestN, Global.AppName, curVersion.ToStandardVersionString("v"));
+                        url = string.Format(coreUrl, version);
+                        break;
+                    }
+                default:
+                    throw new ArgumentException("Type");
+            }
+
+            if (curVersion >= version && !version.Equals(new SemanticVersion(0, 0, 0)))
+            {
+                return new UpdateResult(false, message);
+            }
+
+            result.Url = url;
+            return result;
+        }
+        catch (Exception ex)
+        {
+            Logging.SaveLog(_tag, ex);
+            await UpdateFunc(false, ex.Message);
+            return new UpdateResult(false, ex.Message);
+        }
+    }
+
+    private async Task<string?> GetUrlFromCore(CoreInfo? coreInfo)
+    {
+        if (Utils.IsWindows())
+        {
+            var url = RuntimeInformation.ProcessArchitecture switch
+            {
+                Architecture.Arm64 => coreInfo?.DownloadUrlWinArm64,
+                Architecture.X64 => coreInfo?.DownloadUrlWin64,
+                _ => null,
+            };
+
+            if (coreInfo?.CoreType != ECoreType.v2rayN)
+            {
+                return url;
+            }
+
+            //Check for avalonia desktop windows version
+            if (File.Exists(Path.Combine(Utils.GetBaseDirectory(), "libHarfBuzzSharp.dll")))
+            {
+                url = url?.Replace(".zip", "-desktop.zip");
+            }
+
+#if V2RAYN_IS_AOT
+            url = url?.Replace(".zip", "-aot.zip");
+#endif
+
+            return url;
+        }
+        else if (Utils.IsLinux())
+        {
+            return RuntimeInformation.ProcessArchitecture switch
+            {
+                Architecture.Arm64 => coreInfo?.DownloadUrlLinuxArm64,
+                Architecture.RiscV64 => coreInfo?.DownloadUrlLinuxRiscV64,
+                Architecture.LoongArch64 => coreInfo?.DownloadUrlLinuxLoong64,
+                Architecture.X64 => coreInfo?.DownloadUrlLinux64,
+                _ => null,
+            };
+        }
+        else if (Utils.IsMacOS())
+        {
+            return RuntimeInformation.ProcessArchitecture switch
+            {
+                Architecture.Arm64 => coreInfo?.DownloadUrlOSXArm64,
+                Architecture.X64 => coreInfo?.DownloadUrlOSX64,
+                _ => null,
+            };
+        }
+        return await Task.FromResult("");
+    }
+
+    #endregion CheckUpdate private
+
+    #region Geo private
+
+    private List<FileDownloadRequest> GetGeoFilesRequest()
+    {
+        var geoUrl = string.IsNullOrEmpty(_config?.ConstItem.GeoSourceUrl)
+            ? Global.GeoUrl
+            : _config.ConstItem.GeoSourceUrl;
+
+        List<string> files = ["geosite", "geoip"];
+        return
+        [
+            .. from geoName in files
+            let fileName = $"{geoName}.dat"
+            let targetPath = Utils.GetBinPath($"{fileName}")
+            let url = string.Format(geoUrl, geoName)
+            select new FileDownloadRequest()
+            {
+                FileUrl = url,
+                FilePath = targetPath,
+                DisplayFileName = fileName,
+            },
+        ];
+    }
+
+    private List<FileDownloadRequest> GetOtherFilesRequest()
+    {
+        //If it is not in China area, no update is required
+        if (_config.ConstItem.GeoSourceUrl.IsNotEmpty())
+        {
+            return [];
+        }
+
+        return
+        [
+            .. Global.OtherGeoUrls.Select(url =>
+            {
+                var fileName = Path.GetFileName(url);
+                var targetPath = Utils.GetBinPath($"{fileName}");
+                return new FileDownloadRequest()
+                {
+                    FileUrl = url,
+                    FilePath = targetPath,
+                    DisplayFileName = fileName,
+                };
+            }),
+        ];
+    }
+
+    private async Task<List<FileDownloadRequest>> GetSrsFileAllRequest()
+    {
+        var geoipFiles = new List<string>();
+        var geoSiteFiles = new List<string>();
+
+        // Collect from routing rules
+        var routingItems = await ConfigDbQuery.RoutingItems();
+        foreach (var routing in routingItems)
+        {
+            var rules = JsonUtils.Deserialize<List<RulesItem>>(routing.RuleSet);
+            foreach (var item in rules ?? [])
+            {
+                AddPrefixedItems(item.Ip, Global.GeoIPPrefix, geoipFiles);
+                AddPrefixedItems(item.Domain, Global.GeoSitePrefix, geoSiteFiles);
+            }
+        }
+
+        // Collect from DNS configuration
+        var dnsItem = await ConfigDbQuery.GetDNSItem(ECoreType.sing_box);
+        if (dnsItem != null)
+        {
+            ExtractDnsRuleSets(dnsItem.NormalDNS, geoipFiles, geoSiteFiles);
+            ExtractDnsRuleSets(dnsItem.TunDNS, geoipFiles, geoSiteFiles);
+        }
+
+        // Append default items
+        geoSiteFiles.AddRange(["google", "cn", "geolocation-cn", "category-ads-all"]);
+
+        // Download files
+        var path = Utils.GetBinPath("srss");
+        if (!Directory.Exists(path))
+        {
+            Directory.CreateDirectory(path);
+        }
+
+        return
+        [
+            .. geoipFiles.Distinct().Select(f => (type: "geoip", file: f))
+                .Concat(geoSiteFiles.Distinct().Select(f => (type: "geosite", file: f)))
+                .Select(item => GetSrsFileRequest(item.type, item.file)),
+        ];
+    }
+
+    private void AddPrefixedItems(List<string>? items, string prefix, List<string> output)
+    {
+        if (items == null)
+        {
+            return;
+        }
+
+        foreach (var item in items)
+        {
+            if (item.StartsWith(prefix))
+            {
+                output.Add(item.Substring(prefix.Length));
+            }
+        }
+    }
+
+    private void ExtractDnsRuleSets(string? dnsJson, List<string> geoipFiles, List<string> geoSiteFiles)
+    {
+        if (string.IsNullOrEmpty(dnsJson))
+        {
+            return;
+        }
+
+        try
+        {
+            var dns = JsonUtils.Deserialize<Dns4Sbox>(dnsJson);
+            if (dns?.rules != null)
+            {
+                foreach (var rule in dns.rules)
+                {
+                    ExtractSrsRuleSets(rule, geoipFiles, geoSiteFiles);
+                }
+            }
+        }
+        catch { }
+    }
+
+    private void ExtractSrsRuleSets(Rule4Sbox? rule, List<string> geoipFiles, List<string> geoSiteFiles)
+    {
+        if (rule == null)
+        {
+            return;
+        }
+
+        AddPrefixedItems(rule.rule_set, "geosite-", geoSiteFiles);
+        AddPrefixedItems(rule.rule_set, "geoip-", geoipFiles);
+
+        // Handle nested rules recursively
+        if (rule.rules != null)
+        {
+            foreach (var nestedRule in rule.rules)
+            {
+                ExtractSrsRuleSets(nestedRule, geoipFiles, geoSiteFiles);
+            }
+        }
+    }
+
+    private FileDownloadRequest GetSrsFileRequest(string type, string srsName)
+    {
+        var srsUrl = string.IsNullOrEmpty(_config.ConstItem.SrsSourceUrl)
+                        ? Global.SingboxRulesetUrl
+                        : _config.ConstItem.SrsSourceUrl;
+
+        var fileName = $"{type}-{srsName}.srs";
+        var targetPath = Path.Combine(Utils.GetBinPath("srss"), fileName);
+        var url = string.Format(srsUrl, type, $"{type}-{srsName}", srsName);
+
+        return new FileDownloadRequest()
+        {
+            FileUrl = url,
+            FilePath = targetPath,
+            DisplayFileName = fileName,
+            // Not every source provides every rule-set; a missing one must not fail the whole geo update
+            IgnoreNotFound = true,
+        };
+    }
+
+    private async Task<bool> DownloadGeoFiles(List<FileDownloadRequest> requests, CancellationToken cancellationToken = default)
+    {
+        var installed = false;
+        var tmpFilePathDict = new Dictionary<string, string>();
+        var tmpFileRequests = new List<FileDownloadRequest>();
+        foreach (var request in requests)
+        {
+            var tmpFilePath = Utils.GetTempPath(Utils.GetGuid());
+            tmpFilePathDict[request.FilePath] = tmpFilePath;
+            tmpFileRequests.Add(request with
+            {
+                FilePath = tmpFilePath,
+            });
+        }
+
+        downloadService.UpdateCompleted += (sender2, args) =>
+        {
+            if (args.Success)
+            {
+                installed = true;
+                //_ = UpdateFunc(false, string.Format(ResUI.MsgDownloadGeoFileSuccessfully, fileName));
+
+                foreach (var request in requests)
+                {
+                    try
+                    {
+                        //if (File.Exists(tmpFileName))
+                        //{
+                        //    File.Copy(tmpFileName, targetPath, true);
+
+                        //    File.Delete(tmpFileName);
+                        //    //await    UpdateFunc(true, "");
+                        //}
+                        var tmpFileName = tmpFilePathDict[request.FilePath];
+                        if (File.Exists(tmpFileName))
+                        {
+                            File.Copy(tmpFileName, request.FilePath, true);
+                            File.Delete(tmpFileName);
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        _ = UpdateFunc(false, ex.Message);
+                    }
+                }
+            }
+            else
+            {
+                _ = UpdateFunc(false, args.Msg);
+            }
+        };
+        downloadService.Error += (sender2, args) =>
+        {
+            var ex = args.GetException();
+            var message = ex.Message;
+            if (ex.InnerException != null)
+            {
+                message += " | " + ex.InnerException.Message;
+            }
+            _ = UpdateFunc(false, message);
+        };
+
+        await downloadService.DownloadSmallFilesAsync(tmpFileRequests, cancellationToken);
+        return installed;
+    }
+
+    #endregion Geo private
+
+    private async Task UpdateFunc(bool notify, string msg)
+    {
+        await _updateFunc?.Invoke(notify, msg);
+    }
+}

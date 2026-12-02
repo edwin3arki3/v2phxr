@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <!-- v2pher: draws the app's own screens to PNG files without a display, so that a change to the interface can be looked at before it ships -->
+    <PropertyGroup>
+        <OutputType>Exe</OutputType>
+        <RootNamespace>v2pher.Shots</RootNamespace>
+        <IsPackable>false</IsPackable>
+        <PublishSingleFile>false</PublishSingleFile>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="Avalonia.Headless" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\v2rayN.Desktop\v2rayN.Desktop.csproj" />
+    </ItemGroup>
+
+</Project>

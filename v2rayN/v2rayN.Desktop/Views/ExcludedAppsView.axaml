@@ -1,0 +1,301 @@
+<UserControl
+    x:Class="v2rayN.Desktop.Views.ExcludedAppsView"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:conv="using:v2rayN.Desktop.Converters"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:vms="clr-namespace:ServiceLib.ViewModels;assembly=ServiceLib"
+    x:DataType="vms:ExcludedAppsViewModel"
+    mc:Ignorable="d">
+    <!--  v2pher: the Excluded apps page: the apps that go around the VPN, and the programs running now to add from  -->
+    <Grid Background="#0B0B0C">
+        <DockPanel Margin="48,30,48,0">
+            <Grid
+                Margin="0,0,0,24"
+                ColumnDefinitions="*,Auto"
+                DockPanel.Dock="Top">
+                <StackPanel Grid.Column="0">
+                    <TextBlock
+                        x:Name="txtCount"
+                        Classes="vpLabel"
+                        Text="NO APPS EXCLUDED" />
+                    <TextBlock Classes="vpTitle" Text="Excluded apps" />
+                    <TextBlock Classes="vpSub" Text="These apps go around the VPN and use your real IP. Choose where each one is excluded." />
+                </StackPanel>
+                <Button
+                    x:Name="btnMaster"
+                    Grid.Column="1"
+                    Margin="24,0,0,0"
+                    VerticalAlignment="Bottom"
+                    Classes="vp">
+                    <StackPanel Orientation="Horizontal" Spacing="10">
+                        <Border
+                            x:Name="masterTrack"
+                            Width="30"
+                            Height="18"
+                            Padding="2"
+                            VerticalAlignment="Center"
+                            Background="#2E2E31"
+                            CornerRadius="5">
+                            <Border.Transitions>
+                                <Transitions>
+                                    <BrushTransition Property="Background" Duration="0:0:0.25" />
+                                </Transitions>
+                            </Border.Transitions>
+                            <Border
+                                x:Name="masterKnob"
+                                Width="14"
+                                Height="14"
+                                HorizontalAlignment="Left"
+                                Background="#9B9891"
+                                CornerRadius="3"
+                                RenderTransform="translateX(0px)">
+                                <Border.Transitions>
+                                    <Transitions>
+                                        <TransformOperationsTransition
+                                            Easing="CubicEaseOut"
+                                            Property="RenderTransform"
+                                            Duration="0:0:0.25" />
+                                    </Transitions>
+                                </Border.Transitions>
+                            </Border>
+                        </Border>
+                        <TextBlock
+                            x:Name="txtMaster"
+                            VerticalAlignment="Center"
+                            Text="Exclusions off" />
+                    </StackPanel>
+                </Button>
+            </Grid>
+
+            <Grid ColumnDefinitions="*,40,320">
+                <!--  The excluded apps  -->
+                <DockPanel Grid.Column="0">
+                    <TextBlock
+                        Margin="0,14,0,0"
+                        DockPanel.Dock="Bottom"
+                        Classes="vpSub"
+                        FontSize="12"
+                        Text="Proxy: excluded when the app uses the system proxy. TUN: excluded from the tunnel. Every change is saved at once and applies after a quick automatic reload." />
+                    <Border
+                        x:Name="zoneExcluded"
+                        Background="Transparent"
+                        BorderBrush="#2E2E31"
+                        BorderThickness="0,1,0,0">
+                        <Panel>
+                            <TextBlock
+                                x:Name="txtEmpty"
+                                Margin="0,22,0,0"
+                                Classes="vpSub"
+                                Text="No app is excluded. Drag one here from the programs running now, press Exclude beside it, or browse for its program file." />
+                            <ScrollViewer>
+                                <ItemsControl x:Name="lstApps" ItemsSource="{Binding Apps}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="vms:ExcludedAppRow">
+                                            <Border
+                                                Height="68"
+                                                Background="#0B0B0C"
+                                                BorderBrush="#1F1F21"
+                                                BorderThickness="0,0,0,1"
+                                                PointerPressed="Row_PointerPressed">
+                                                <Grid ColumnDefinitions="Auto,*,Auto,Auto">
+                                                    <Panel
+                                                        Grid.Column="0"
+                                                        Width="34"
+                                                        Height="34"
+                                                        Margin="0,0,14,0"
+                                                        VerticalAlignment="Center">
+                                                        <Border
+                                                            BorderBrush="#3D3D40"
+                                                            BorderThickness="1"
+                                                            CornerRadius="8">
+                                                            <TextBlock
+                                                                HorizontalAlignment="Center"
+                                                                VerticalAlignment="Center"
+                                                                Classes="vpMeta"
+                                                                FontSize="13"
+                                                                Foreground="#EDEBE6"
+                                                                Text="{Binding Initial}" />
+                                                        </Border>
+                                                        <Border
+                                                            Background="#0B0B0C"
+                                                            CornerRadius="8"
+                                                            IsVisible="{Binding Path, Converter={x:Static conv:ExeIconConverter.HasIcon}}">
+                                                            <Image
+                                                                Width="30"
+                                                                Height="30"
+                                                                Source="{Binding Path, Converter={x:Static conv:ExeIconConverter.Icon}}" />
+                                                        </Border>
+                                                    </Panel>
+                                                    <StackPanel
+                                                        Grid.Column="1"
+                                                        VerticalAlignment="Center"
+                                                        Spacing="3">
+                                                        <TextBlock Classes="vpName" Text="{Binding Name}" />
+                                                        <TextBlock Classes="vpMeta" Text="{Binding Process}" />
+                                                    </StackPanel>
+                                                    <Border Grid.Column="2" Classes="segFrame">
+                                                        <StackPanel Orientation="Horizontal" Spacing="2">
+                                                            <Button
+                                                                Classes="seg"
+                                                                Classes.on="{Binding IsBoth}"
+                                                                Click="Both_Click"
+                                                                Content="Proxy + TUN" />
+                                                            <Button
+                                                                Classes="seg"
+                                                                Classes.on="{Binding IsProxyOnly}"
+                                                                Click="Proxy_Click"
+                                                                Content="Proxy only" />
+                                                            <Button
+                                                                Classes="seg"
+                                                                Classes.on="{Binding IsTunOnly}"
+                                                                Click="Tun_Click"
+                                                                Content="TUN only" />
+                                                        </StackPanel>
+                                                    </Border>
+                                                    <Button
+                                                        Grid.Column="3"
+                                                        Margin="6,0,0,0"
+                                                        VerticalAlignment="Center"
+                                                        Classes="vp quiet"
+                                                        Click="Remove_Click"
+                                                        Content="Remove" />
+                                                </Grid>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </ScrollViewer>
+                        </Panel>
+                    </Border>
+                </DockPanel>
+
+                <!--  The programs running now  -->
+                <Border
+                    x:Name="zoneRunning"
+                    Grid.Column="2"
+                    Margin="0,0,0,24"
+                    Background="#0B0B0C"
+                    BorderBrush="#2E2E31"
+                    BorderThickness="1"
+                    CornerRadius="12">
+                    <DockPanel>
+                        <Border
+                            Padding="8,6"
+                            BorderBrush="#1F1F21"
+                            BorderThickness="0,0,0,1"
+                            DockPanel.Dock="Top">
+                            <TextBox
+                                x:Name="txtFilter"
+                                Background="Transparent"
+                                BorderThickness="0"
+                                PlaceholderText="Search the programs running now" />
+                        </Border>
+                        <Grid
+                            Margin="14,12,8,4"
+                            ColumnDefinitions="*,Auto"
+                            DockPanel.Dock="Top">
+                            <TextBlock
+                                VerticalAlignment="Center"
+                                Classes="vpLabel"
+                                FontSize="10"
+                                Text="RUNNING NOW, DRAG TO EXCLUDE" />
+                            <Button
+                                x:Name="btnRefresh"
+                                Grid.Column="1"
+                                Classes="vp quiet"
+                                Content="Refresh" />
+                        </Grid>
+                        <Button
+                            x:Name="btnBrowse"
+                            Margin="14,8,14,14"
+                            HorizontalAlignment="Stretch"
+                            Classes="vp"
+                            Content="Browse for a program file"
+                            DockPanel.Dock="Bottom" />
+                        <ScrollViewer>
+                            <ItemsControl x:Name="lstRunning" ItemsSource="{Binding RunningApps}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="vms:RunningAppItem">
+                                        <Grid
+                                            Height="48"
+                                            Margin="14,0,6,0"
+                                            Background="Transparent"
+                                            ColumnDefinitions="Auto,*,Auto"
+                                            PointerPressed="Row_PointerPressed">
+                                            <Panel
+                                                Grid.Column="0"
+                                                Width="24"
+                                                Height="24"
+                                                Margin="0,0,10,0"
+                                                VerticalAlignment="Center">
+                                                <Border
+                                                    BorderBrush="#3D3D40"
+                                                    BorderThickness="1"
+                                                    CornerRadius="6">
+                                                    <TextBlock
+                                                        HorizontalAlignment="Center"
+                                                        VerticalAlignment="Center"
+                                                        Classes="vpMeta"
+                                                        FontSize="10"
+                                                        Text="{Binding Initial}" />
+                                                </Border>
+                                                <Border
+                                                    Background="#0B0B0C"
+                                                    CornerRadius="6"
+                                                    IsVisible="{Binding Path, Converter={x:Static conv:ExeIconConverter.HasIcon}}">
+                                                    <Image
+                                                        Width="22"
+                                                        Height="22"
+                                                        Source="{Binding Path, Converter={x:Static conv:ExeIconConverter.Icon}}" />
+                                                </Border>
+                                            </Panel>
+                                            <StackPanel
+                                                Grid.Column="1"
+                                                VerticalAlignment="Center"
+                                                Spacing="1">
+                                                <TextBlock
+                                                    Classes="vpName"
+                                                    FontSize="13"
+                                                    Text="{Binding Name}" />
+                                                <TextBlock
+                                                    Classes="vpMeta"
+                                                    FontSize="11"
+                                                    Text="{Binding Process}" />
+                                            </StackPanel>
+                                            <Button
+                                                Grid.Column="2"
+                                                VerticalAlignment="Center"
+                                                Classes="vp quiet"
+                                                Click="Exclude_Click"
+                                                Content="Exclude"
+                                                Foreground="#EDEBE6" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </DockPanel>
+                </Border>
+            </Grid>
+        </DockPanel>
+
+        <!--  What is being dragged, under the pointer  -->
+        <Canvas IsHitTestVisible="False">
+            <Border
+                x:Name="dragGhost"
+                Padding="12,8"
+                Background="#EDEBE6"
+                CornerRadius="8"
+                IsVisible="False">
+                <TextBlock
+                    x:Name="dragGhostText"
+                    FontFamily="{StaticResource VpUi}"
+                    FontSize="13"
+                    FontWeight="SemiBold"
+                    Foreground="#0B0B0C" />
+            </Border>
+        </Canvas>
+    </Grid>
+</UserControl>

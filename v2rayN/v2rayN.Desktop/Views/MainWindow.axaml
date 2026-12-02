@@ -1,0 +1,304 @@
+<Window
+    x:Class="v2rayN.Desktop.Views.MainWindow"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:dd="clr-namespace:v2rayN.Desktop.DesignData"
+    xmlns:dialogHost="clr-namespace:DialogHostAvalonia;assembly=DialogHost.Avalonia"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:resx="clr-namespace:ServiceLib.Resx;assembly=ServiceLib"
+    xmlns:vms="clr-namespace:ServiceLib.ViewModels;assembly=ServiceLib"
+    Title="v2pher"
+    Width="1200"
+    Height="800"
+    MinWidth="600"
+    x:DataType="vms:MainWindowViewModel"
+    Design.DataContext="{x:Static dd:DesignData.MainWindow}"
+    Icon="/Assets/NotifyIcon1.ico"
+    RequestedThemeVariant="Dark"
+    ShowInTaskbar="True"
+    WindowStartupLocation="CenterScreen"
+    mc:Ignorable="d">
+    <dialogHost:DialogHost CloseOnClickAway="True" DisableOpeningAnimation="True">
+        <DockPanel Background="#0B0B0C">
+            <!--  v2pher: the top bar: the mark, the pages, and the old menus folded into one  -->
+            <Border
+                Background="#0B0B0C"
+                BorderBrush="#1F1F21"
+                BorderThickness="0,0,0,1"
+                DockPanel.Dock="Top">
+            <DockPanel Height="56" Margin="48,0,22,0">
+                <ContentControl
+                    x:Name="conTheme"
+                    VerticalAlignment="Center"
+                    DockPanel.Dock="Right" />
+                <StackPanel
+                    VerticalAlignment="Bottom"
+                    DockPanel.Dock="Left"
+                    Orientation="Horizontal"
+                    Spacing="4">
+                    <Image
+                        Width="22"
+                        Height="22"
+                        Margin="0,0,0,2"
+                        VerticalAlignment="Center"
+                        Source="/Assets/logo.png" />
+                    <TextBlock
+                        Margin="6,0,30,2"
+                        VerticalAlignment="Center"
+                        FontFamily="{StaticResource VpMono}"
+                        FontSize="15"
+                        FontWeight="Medium"
+                        Foreground="#EDEBE6"
+                        Text="v2pher" />
+                    <Button
+                        x:Name="btnNavHome"
+                        Classes="nav"
+                        Content="Home" />
+                    <Button
+                        x:Name="btnNavServers"
+                        Classes="nav"
+                        Content="Servers" />
+                    <Button
+                        x:Name="btnNavExcluded"
+                        Classes="nav"
+                        Content="Excluded apps" />
+                    <Button
+                        x:Name="btnNavRouting"
+                        Classes="nav"
+                        Content="Routing" />
+                    <Button
+                        x:Name="btnNavLogs"
+                        Classes="nav"
+                        Content="Logs" />
+                </StackPanel>
+                <Menu
+                    Margin="{StaticResource Margin4}"
+                    VerticalAlignment="Center"
+                    DockPanel.Dock="Right">
+                    <MenuItem Header="Menu">
+                    <MenuItem Header="{x:Static resx:ResUI.menuServers}">
+                        <MenuItem
+                            x:Name="menuAddServerViaClipboard"
+                            Header="{x:Static resx:ResUI.menuAddServerViaClipboard}"
+                            InputGesture="Ctrl+V" />
+                        <MenuItem
+                            x:Name="menuAddServerViaScan"
+                            Header="{x:Static resx:ResUI.menuAddServerViaScan}"
+                            InputGesture="Ctrl+S" />
+                        <MenuItem x:Name="menuAddServerViaImage" Header="{x:Static resx:ResUI.menuAddServerViaImage}" />
+                        <Separator />
+                        <MenuItem x:Name="menuAddCustomServer" Header="{x:Static resx:ResUI.menuAddCustomServer}" />
+                        <MenuItem x:Name="menuAddPolicyGroupServer" Header="{x:Static resx:ResUI.menuAddPolicyGroupServer}" />
+                        <MenuItem x:Name="menuAddProxyChainServer" Header="{x:Static resx:ResUI.menuAddProxyChainServer}" />
+                        <MenuItem x:Name="menuAddCustomOutboundServer" Header="{x:Static resx:ResUI.menuAddCustomOutboundServer}" />
+                        <Separator />
+                        <!--  v2pher: its own kinds of server  -->
+                        <MenuItem x:Name="menuAddSshServer" Header="Add [SSH]" />
+                        <MenuItem x:Name="menuAddMasterDnsServer" Header="Add [MasterDNS tunnel]" />
+                        <MenuItem x:Name="menuAddDnsttServer" Header="Add [DNSTT tunnel]" />
+                        <Separator />
+                        <MenuItem x:Name="menuAddVmessServer" Header="{x:Static resx:ResUI.menuAddVmessServer}" />
+                        <MenuItem x:Name="menuAddVlessServer" Header="{x:Static resx:ResUI.menuAddVlessServer}" />
+                        <MenuItem x:Name="menuAddShadowsocksServer" Header="{x:Static resx:ResUI.menuAddShadowsocksServer}" />
+                        <MenuItem x:Name="menuAddTrojanServer" Header="{x:Static resx:ResUI.menuAddTrojanServer}" />
+                        <MenuItem x:Name="menuAddHysteria2Server" Header="{x:Static resx:ResUI.menuAddHysteria2Server}" />
+                        <MenuItem x:Name="menuAddWireguardServer" Header="{x:Static resx:ResUI.menuAddWireguardServer}" />
+                        <MenuItem x:Name="menuAddMasqueServer" Header="{x:Static resx:ResUI.menuAddMasqueServer}" />
+                        <MenuItem x:Name="menuAddSocksServer" Header="{x:Static resx:ResUI.menuAddSocksServer}" />
+                        <MenuItem x:Name="menuAddHttpServer" Header="{x:Static resx:ResUI.menuAddHttpServer}" />
+                        <Separator />
+                        <MenuItem x:Name="menuAddTuicServer" Header="{x:Static resx:ResUI.menuAddTuicServer}" />
+                        <MenuItem x:Name="menuAddAnytlsServer" Header="{x:Static resx:ResUI.menuAddAnytlsServer}" />
+                        <MenuItem x:Name="menuAddNaiveServer" Header="{x:Static resx:ResUI.menuAddNaiveServer}" />
+                        <!--  PattN: "Add Aether config manually", last as in PattNG (design 3.5)  -->
+                        <Separator />
+                        <MenuItem x:Name="menuAddAetherServer" Header="{x:Static resx:ResUI.menuAddAetherServer}" />
+                        <!--  PattN: the WARP keys window, beside the Aether profiles that share the keys (design 3.4)  -->
+                        <MenuItem x:Name="menuAetherKeys" Header="{x:Static resx:ResUI.TbAetherRenewKey}" />
+                    </MenuItem>
+
+                    <MenuItem Header="{x:Static resx:ResUI.menuSubscription}">
+                        <MenuItem x:Name="menuSubSetting" Header="{x:Static resx:ResUI.menuSubSetting}" />
+                        <Separator />
+                        <MenuItem x:Name="menuSubUpdate" Header="{x:Static resx:ResUI.menuSubUpdate}" />
+                        <MenuItem x:Name="menuSubUpdateViaProxy" Header="{x:Static resx:ResUI.menuSubUpdateViaProxy}" />
+                        <MenuItem x:Name="menuSubGroupUpdate" Header="{x:Static resx:ResUI.menuSubGroupUpdate}" />
+                        <MenuItem x:Name="menuSubGroupUpdateViaProxy" Header="{x:Static resx:ResUI.menuSubGroupUpdateViaProxy}" />
+                    </MenuItem>
+
+                    <MenuItem Header="{x:Static resx:ResUI.menuSetting}">
+                        <MenuItem x:Name="menuOptionSetting" Header="{x:Static resx:ResUI.menuOptionSetting}" />
+                        <MenuItem x:Name="menuRoutingSetting" Header="{x:Static resx:ResUI.menuRoutingSetting}" />
+                        <MenuItem x:Name="menuDNSSetting" Header="{x:Static resx:ResUI.menuDNSSetting}" />
+                        <!--  v2pher: apps that go around the VPN  -->
+                        <MenuItem x:Name="menuExcludedApps" Header="Excluded apps" />
+                        <MenuItem x:Name="menuFullConfigTemplate" Header="{x:Static resx:ResUI.menuFullConfigTemplate}" />
+                        <MenuItem
+                            x:Name="menuGlobalHotkeySetting"
+                            Header="{x:Static resx:ResUI.menuGlobalHotkeySetting}"
+                            IsVisible="{Binding BlIsWindows}" />
+                        <Separator />
+                        <MenuItem
+                            x:Name="menuRebootAsAdmin"
+                            Header="{x:Static resx:ResUI.menuRebootAsAdmin}"
+                            IsVisible="{Binding BlIsWindows}" />
+                        <MenuItem
+                            x:Name="menuSettingsSetUWP"
+                            Header="{x:Static resx:ResUI.TbSettingsSetUWP}"
+                            IsVisible="{Binding BlIsWindows}" />
+                        <MenuItem x:Name="menuClearServerStatistics" Header="{x:Static resx:ResUI.menuClearServerStatistics}" />
+                        <Separator />
+                        <MenuItem Header="{x:Static resx:ResUI.menuRegionalPresets}">
+                            <MenuItem x:Name="menuRegionalPresetsDefault" Header="{x:Static resx:ResUI.menuRegionalPresetsDefault}" />
+                            <MenuItem x:Name="menuRegionalPresetsRussia" Header="{x:Static resx:ResUI.menuRegionalPresetsRussia}" />
+                            <MenuItem x:Name="menuRegionalPresetsIran" Header="{x:Static resx:ResUI.menuRegionalPresetsIran}" />
+                            <MenuItem x:Name="menuRegionalPresetsChina" Header="{x:Static resx:ResUI.menuRegionalPresetsChina}" />
+                        </MenuItem>
+                        <MenuItem x:Name="menuBackupAndRestore" Header="{x:Static resx:ResUI.menuBackupAndRestore}" />
+                        <MenuItem x:Name="menuOpenTheFileLocation" Header="{x:Static resx:ResUI.menuOpenTheFileLocation}" />
+                    </MenuItem>
+
+                    <MenuItem x:Name="menuHelp" Header="{x:Static resx:ResUI.menuHelp}">
+                        <MenuItem x:Name="menuCheckUpdate" Header="{x:Static resx:ResUI.menuCheckUpdate}" />
+                        <Separator />
+                    </MenuItem>
+
+                    <MenuItem x:Name="menuReload" Header="{x:Static resx:ResUI.menuReload}" />
+
+                    <MenuItem x:Name="menuPromotion" Header="{x:Static resx:ResUI.menuPromotion}" IsVisible="False" />
+
+                    <!--  PattN: Donate, after the Telegram channel, opens the window of PattN's donation wallets  -->
+                    <MenuItem x:Name="menuDonate" Header="{x:Static resx:ResUI.menuDonate}" IsVisible="False" />
+
+                    <MenuItem
+                        x:Name="menuSignOut"
+                        Header="Sign out"
+                        IsVisible="False" />
+                    <MenuItem x:Name="menuClose" Header="{x:Static resx:ResUI.menuExit}" />
+                    </MenuItem>
+                </Menu>
+
+                <Button
+                    x:Name="btnNewUpdate"
+                    Height="32"
+                    MinHeight="32"
+                    Margin="16,0,0,0"
+                    Padding="12,0"
+                    HorizontalAlignment="Left"
+                    VerticalAlignment="Center"
+                    BorderBrush="#35E07A"
+                    Classes="vp"
+                    Content="Update available"
+                    Foreground="#35E07A"
+                    IsVisible="False" />
+            </DockPanel>
+            </Border>
+
+            <Border
+                x:Name="statusBarHost"
+                Background="#0B0B0C"
+                BorderBrush="#1F1F21"
+                BorderThickness="0,1,0,0"
+                DockPanel.Dock="Bottom">
+                <ContentControl x:Name="contentStatusBarView" />
+            </Border>
+
+            <!--  v2pher: the pages. Each is a page of this window; none opens a window of its own  -->
+            <Panel Background="#0B0B0C" ClipToBounds="True">
+                <ContentControl x:Name="pageHome" />
+                <ContentControl x:Name="pageServers" IsVisible="False">
+                    <ContentControl x:Name="tabProfiles" />
+                </ContentControl>
+                <ContentControl x:Name="pageExcluded" IsVisible="False" />
+                <ContentControl x:Name="pageRouting" IsVisible="False" />
+                <ContentControl x:Name="pageLogs" IsVisible="False">
+                    <DockPanel Margin="48,30,48,24">
+                        <StackPanel Margin="0,0,0,18" DockPanel.Dock="Top">
+                            <TextBlock Classes="vpLabel" Text="WHAT THE CORE IS DOING, LINE BY LINE" />
+                            <TextBlock Classes="vpTitle" Text="Logs" />
+                            <TextBlock Classes="vpSub" Text="Every connection the core opens and every problem it reports. Narrow it to warnings and errors when something does not work." />
+                        </StackPanel>
+                        <TabStrip
+                            x:Name="tabStripH"
+                            Margin="0,0,0,6"
+                            DockPanel.Dock="Top"
+                            IsVisible="False">
+                            <TabStrip.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <WrapPanel Orientation="Horizontal" />
+                                </ItemsPanelTemplate>
+                            </TabStrip.ItemsPanel>
+                        </TabStrip>
+                        <ContentControl x:Name="tabContent" />
+                    </DockPanel>
+                </ContentControl>
+
+                <!--  v2pher: over every page until the user is signed in on a version the service lets in  -->
+                <Border
+                    x:Name="gate"
+                    Background="#0B0B0C"
+                    IsVisible="False">
+                    <StackPanel
+                        Width="380"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center"
+                        Spacing="14">
+                        <TextBlock
+                            x:Name="gateTitle"
+                            Classes="vpTitle"
+                            Text="Sign in to v2pher" />
+                        <TextBlock
+                            x:Name="gateSub"
+                            Margin="0"
+                            Classes="vpSub"
+                            Text="Use the username and password you were given, or ask for an account."
+                            TextWrapping="Wrap" />
+                        <StackPanel x:Name="gateForm" Spacing="12">
+                            <TextBox x:Name="gateUser" PlaceholderText="Username" />
+                            <TextBox
+                                x:Name="gatePass"
+                                PasswordChar="•"
+                                PlaceholderText="Password" />
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <Button
+                                    x:Name="gateSignIn"
+                                    Classes="vp primary"
+                                    Content="Sign in" />
+                                <Button
+                                    x:Name="gateRequest"
+                                    Classes="vp"
+                                    Content="Request access" />
+                            </StackPanel>
+                        </StackPanel>
+                        <StackPanel
+                            x:Name="gateUpdate"
+                            IsVisible="False"
+                            Orientation="Horizontal"
+                            Spacing="8">
+                            <Button
+                                x:Name="gateGet"
+                                Classes="vp primary"
+                                Content="Get the update" />
+                            <Button
+                                x:Name="gateRetry"
+                                Classes="vp"
+                                Content="Check again" />
+                        </StackPanel>
+                        <TextBlock
+                            x:Name="gateMessage"
+                            FontFamily="{StaticResource VpUi}"
+                            FontSize="13"
+                            Foreground="#FFD21F"
+                            TextWrapping="Wrap" />
+                        <TextBlock
+                            x:Name="gateNote"
+                            Classes="vpMeta"
+                            Text="While you are signed in, the time you are connected, the traffic you use and the servers you use are reported to the operator of this service."
+                            TextWrapping="Wrap" />
+                    </StackPanel>
+                </Border>
+            </Panel>
+        </DockPanel>
+    </dialogHost:DialogHost>
+</Window>

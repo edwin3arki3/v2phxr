@@ -1,0 +1,153 @@
+<UserControl
+    x:Class="v2rayN.Desktop.Views.RoutingView"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:dto="clr-namespace:ServiceLib.Models.Dto;assembly=ServiceLib"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:vms="clr-namespace:ServiceLib.ViewModels;assembly=ServiceLib"
+    x:DataType="vms:RoutingSettingViewModel"
+    mc:Ignorable="d">
+    <!--  v2pher: the Routing page: the rule sets, one of them in use, and how domain names are resolved  -->
+    <Grid Background="#0B0B0C">
+        <DockPanel Margin="48,30,48,0">
+            <Grid
+                Margin="0,0,0,24"
+                ColumnDefinitions="*,Auto"
+                DockPanel.Dock="Top">
+                <StackPanel Grid.Column="0">
+                    <TextBlock
+                        x:Name="txtCount"
+                        Classes="vpLabel"
+                        Text="RULE SETS" />
+                    <TextBlock Classes="vpTitle" Text="Routing" />
+                    <TextBlock Classes="vpSub" Text="A rule set decides which sites go through the VPN, which connect directly and which are blocked. One rule set is in use at a time." />
+                </StackPanel>
+                <StackPanel
+                    Grid.Column="1"
+                    Margin="24,0,0,0"
+                    VerticalAlignment="Bottom"
+                    Orientation="Horizontal"
+                    Spacing="8">
+                    <Button
+                        x:Name="btnImport"
+                        Classes="vp"
+                        Content="Import the built-in rule sets" />
+                    <Button
+                        x:Name="btnAdd"
+                        Classes="vp primary"
+                        Content="New rule set" />
+                </StackPanel>
+            </Grid>
+
+            <Grid ColumnDefinitions="*,40,300">
+                <Border
+                    Grid.Column="0"
+                    BorderBrush="#2E2E31"
+                    BorderThickness="0,1,0,0">
+                    <ScrollViewer>
+                        <ItemsControl x:Name="lstRoutings" ItemsSource="{Binding RoutingItems}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="dto:RoutingItemModel">
+                                    <Border
+                                        Height="68"
+                                        BorderBrush="#1F1F21"
+                                        BorderThickness="0,0,0,1">
+                                        <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto">
+                                            <Panel
+                                                Grid.Column="0"
+                                                Width="20"
+                                                Height="20"
+                                                Margin="2,0,16,0"
+                                                VerticalAlignment="Center">
+                                                <Ellipse Stroke="#6F6C66" StrokeThickness="1.5" />
+                                                <Ellipse
+                                                    Fill="#35E07A"
+                                                    IsVisible="{Binding IsActive}"
+                                                    Stroke="#35E07A"
+                                                    StrokeThickness="1.5" />
+                                                <Ellipse
+                                                    Width="8"
+                                                    Height="8"
+                                                    Fill="#0B0B0C"
+                                                    IsVisible="{Binding IsActive}" />
+                                            </Panel>
+                                            <StackPanel
+                                                Grid.Column="1"
+                                                VerticalAlignment="Center"
+                                                Spacing="3">
+                                                <TextBlock Classes="vpName" Text="{Binding Remarks}" />
+                                                <TextBlock Classes="vpMeta" Text="{Binding RuleNum, StringFormat='{}{0} rules'}" />
+                                            </StackPanel>
+                                            <TextBlock
+                                                Grid.Column="2"
+                                                Margin="0,0,14,0"
+                                                VerticalAlignment="Center"
+                                                Classes="vpLabel"
+                                                Foreground="#35E07A"
+                                                IsVisible="{Binding IsActive}"
+                                                Text="IN USE" />
+                                            <Button
+                                                Grid.Column="2"
+                                                Margin="0,0,6,0"
+                                                VerticalAlignment="Center"
+                                                Classes="vp"
+                                                Click="Use_Click"
+                                                Content="Use"
+                                                IsVisible="{Binding !IsActive}" />
+                                            <Button
+                                                Grid.Column="3"
+                                                VerticalAlignment="Center"
+                                                Classes="vp quiet"
+                                                Click="Edit_Click"
+                                                Content="Edit rules" />
+                                            <Button
+                                                Grid.Column="4"
+                                                VerticalAlignment="Center"
+                                                Classes="vp quiet"
+                                                Click="Remove_Click"
+                                                Content="Remove" />
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </Border>
+
+                <Border
+                    Grid.Column="2"
+                    Padding="18,16,18,18"
+                    VerticalAlignment="Top"
+                    BorderBrush="#2E2E31"
+                    BorderThickness="1"
+                    CornerRadius="12">
+                    <StackPanel Spacing="10">
+                        <TextBlock Classes="vpLabel" Text="DOMAIN STRATEGY" />
+                        <TextBlock
+                            Classes="vpSub"
+                            Margin="0"
+                            FontSize="13"
+                            Text="How a domain name is matched against rules that are written for IP addresses." />
+                        <TextBlock
+                            Margin="0,6,0,0"
+                            Classes="vpMeta"
+                            Text="Xray" />
+                        <ComboBox x:Name="cmbdomainStrategy" HorizontalAlignment="Stretch" />
+                        <TextBlock
+                            Margin="0,6,0,0"
+                            Classes="vpMeta"
+                            Text="sing-box" />
+                        <ComboBox x:Name="cmbdomainStrategy4Singbox" HorizontalAlignment="Stretch" />
+                        <Button
+                            x:Name="btnDocs"
+                            Margin="0,8,0,0"
+                            HorizontalAlignment="Left"
+                            Classes="vp quiet"
+                            Content="What do these mean?" />
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </DockPanel>
+    </Grid>
+</UserControl>

@@ -1,0 +1,285 @@
+<Styles xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!--  v2pher: the look the pages of the main window share: the page heading, the buttons, the segmented choice  -->
+
+    <Style Selector="TextBlock.vpLabel">
+        <Setter Property="FontFamily" Value="{StaticResource VpMono}" />
+        <Setter Property="FontSize" Value="11" />
+        <Setter Property="LetterSpacing" Value="0.9" />
+        <Setter Property="Foreground" Value="#9B9891" />
+    </Style>
+    <Style Selector="TextBlock.vpTitle">
+        <Setter Property="FontFamily" Value="{StaticResource VpUi}" />
+        <Setter Property="FontSize" Value="44" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="LetterSpacing" Value="-1.7" />
+        <Setter Property="Foreground" Value="#EDEBE6" />
+        <Setter Property="Margin" Value="0,4,0,0" />
+    </Style>
+    <Style Selector="TextBlock.vpSub">
+        <Setter Property="FontFamily" Value="{StaticResource VpUi}" />
+        <Setter Property="FontSize" Value="14" />
+        <Setter Property="Foreground" Value="#9B9891" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+        <Setter Property="Margin" Value="0,8,0,0" />
+    </Style>
+    <Style Selector="TextBlock.vpName">
+        <Setter Property="FontFamily" Value="{StaticResource VpUi}" />
+        <Setter Property="FontSize" Value="15" />
+        <Setter Property="FontWeight" Value="Medium" />
+        <Setter Property="Foreground" Value="#EDEBE6" />
+        <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    </Style>
+    <Style Selector="TextBlock.vpMeta">
+        <Setter Property="FontFamily" Value="{StaticResource VpMono}" />
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="Foreground" Value="#9B9891" />
+        <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    </Style>
+
+    <!--  The outlined button; "primary" fills it  -->
+    <Style Selector="Button.vp">
+        <Setter Property="Height" Value="36" />
+        <Setter Property="MinHeight" Value="36" />
+        <Setter Property="Padding" Value="16,0" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderBrush" Value="#3D3D40" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="8" />
+        <Setter Property="Foreground" Value="#EDEBE6" />
+        <Setter Property="FontFamily" Value="{StaticResource VpUi}" />
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="FontWeight" Value="Medium" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <ContentPresenter
+                    HorizontalContentAlignment="Center"
+                    VerticalContentAlignment="Center"
+                    Background="{TemplateBinding Background}"
+                    BorderBrush="{TemplateBinding BorderBrush}"
+                    BorderThickness="{TemplateBinding BorderThickness}"
+                    Content="{TemplateBinding Content}"
+                    CornerRadius="{TemplateBinding CornerRadius}"
+                    Padding="{TemplateBinding Padding}" />
+            </ControlTemplate>
+        </Setter>
+        <Setter Property="Transitions">
+            <Transitions>
+                <BrushTransition Property="Background" Duration="0:0:0.15" />
+                <BrushTransition Property="BorderBrush" Duration="0:0:0.15" />
+            </Transitions>
+        </Setter>
+    </Style>
+    <Style Selector="Button.vp:pointerover">
+        <Setter Property="Background" Value="#1B1B1D" />
+        <Setter Property="BorderBrush" Value="#6F6C66" />
+    </Style>
+    <Style Selector="Button.vp:pressed">
+        <Setter Property="Background" Value="#242427" />
+    </Style>
+    <Style Selector="Button.vp:disabled">
+        <Setter Property="Opacity" Value="0.45" />
+    </Style>
+    <Style Selector="Button.vp.primary">
+        <Setter Property="Background" Value="#EDEBE6" />
+        <Setter Property="BorderBrush" Value="#EDEBE6" />
+        <Setter Property="Foreground" Value="#0B0B0C" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="Button.vp.primary:pointerover">
+        <Setter Property="Background" Value="#FFFFFF" />
+        <Setter Property="BorderBrush" Value="#FFFFFF" />
+    </Style>
+    <Style Selector="Button.vp.primary:pressed">
+        <Setter Property="Background" Value="#C9C6C0" />
+    </Style>
+
+    <!--  A quiet button with no outline: row actions  -->
+    <Style Selector="Button.vp.quiet">
+        <Setter Property="BorderBrush" Value="Transparent" />
+        <Setter Property="Foreground" Value="#9B9891" />
+    </Style>
+    <Style Selector="Button.vp.quiet:pointerover">
+        <Setter Property="BorderBrush" Value="Transparent" />
+        <Setter Property="Foreground" Value="#EDEBE6" />
+    </Style>
+
+    <!--  One choice of a segmented control; "on" is the chosen one  -->
+    <Style Selector="Button.seg">
+        <Setter Property="Height" Value="30" />
+        <Setter Property="MinHeight" Value="30" />
+        <Setter Property="Padding" Value="14,0" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="CornerRadius" Value="6" />
+        <Setter Property="Foreground" Value="#9B9891" />
+        <Setter Property="FontFamily" Value="{StaticResource VpUi}" />
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="FontWeight" Value="Medium" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <ContentPresenter
+                    HorizontalContentAlignment="Center"
+                    VerticalContentAlignment="Center"
+                    Background="{TemplateBinding Background}"
+                    Content="{TemplateBinding Content}"
+                    CornerRadius="{TemplateBinding CornerRadius}"
+                    Padding="{TemplateBinding Padding}" />
+            </ControlTemplate>
+        </Setter>
+        <Setter Property="Transitions">
+            <Transitions>
+                <BrushTransition Property="Background" Duration="0:0:0.18" />
+            </Transitions>
+        </Setter>
+    </Style>
+    <Style Selector="Button.seg:pointerover">
+        <Setter Property="Foreground" Value="#EDEBE6" />
+    </Style>
+    <Style Selector="Button.seg.on">
+        <Setter Property="Background" Value="#EDEBE6" />
+        <Setter Property="Foreground" Value="#0B0B0C" />
+    </Style>
+    <Style Selector="Button.seg.on:pointerover">
+        <Setter Property="Foreground" Value="#0B0B0C" />
+    </Style>
+
+    <!--  The frame around the choices of a segmented control: 36 high with its 30-high choices  -->
+    <Style Selector="Border.segFrame">
+        <Setter Property="Padding" Value="2" />
+        <Setter Property="BorderBrush" Value="#2E2E31" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="8" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+
+    <!--  The on/off switch: a track with a knob, then its words  -->
+    <Style Selector="ToggleButton.vpSwitch">
+        <Setter Property="Height" Value="36" />
+        <Setter Property="MinHeight" Value="36" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Foreground" Value="#EDEBE6" />
+        <Setter Property="FontFamily" Value="{StaticResource VpUi}" />
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="FontWeight" Value="Medium" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <StackPanel
+                    Background="Transparent"
+                    Orientation="Horizontal"
+                    Spacing="10">
+                    <Border
+                        x:Name="PART_Track"
+                        Width="30"
+                        Height="18"
+                        Padding="2"
+                        VerticalAlignment="Center"
+                        Background="#2E2E31"
+                        CornerRadius="5">
+                        <Border
+                            x:Name="PART_Knob"
+                            Width="14"
+                            Height="14"
+                            HorizontalAlignment="Left"
+                            Background="#9B9891"
+                            CornerRadius="3" />
+                    </Border>
+                    <ContentPresenter VerticalAlignment="Center" Content="{TemplateBinding Content}" />
+                </StackPanel>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+    <Style Selector="ToggleButton.vpSwitch:checked /template/ Border#PART_Track">
+        <Setter Property="Background" Value="#35E07A" />
+    </Style>
+    <Style Selector="ToggleButton.vpSwitch:checked /template/ Border#PART_Knob">
+        <Setter Property="Background" Value="#0B0B0C" />
+        <Setter Property="HorizontalAlignment" Value="Right" />
+    </Style>
+
+    <!--  A row of chips to pick one of: the groups of the Servers page. Same height and corners as a button.  -->
+    <Style Selector="ListBox.chips">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Padding" Value="0" />
+    </Style>
+    <Style Selector="ListBox.chips ListBoxItem">
+        <Setter Property="Height" Value="36" />
+        <Setter Property="MinHeight" Value="36" />
+        <Setter Property="Margin" Value="0,0,6,0" />
+        <Setter Property="Padding" Value="16,0" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderBrush" Value="#3D3D40" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="8" />
+        <Setter Property="Foreground" Value="#9B9891" />
+        <Setter Property="FontFamily" Value="{StaticResource VpUi}" />
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="FontWeight" Value="Medium" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <ContentPresenter
+                    VerticalContentAlignment="Center"
+                    Background="{TemplateBinding Background}"
+                    BorderBrush="{TemplateBinding BorderBrush}"
+                    BorderThickness="{TemplateBinding BorderThickness}"
+                    Content="{TemplateBinding Content}"
+                    ContentTemplate="{TemplateBinding ContentTemplate}"
+                    CornerRadius="{TemplateBinding CornerRadius}"
+                    Padding="{TemplateBinding Padding}" />
+            </ControlTemplate>
+        </Setter>
+    </Style>
+    <Style Selector="ListBox.chips ListBoxItem:pointerover">
+        <Setter Property="Foreground" Value="#EDEBE6" />
+        <Setter Property="BorderBrush" Value="#6F6C66" />
+    </Style>
+    <Style Selector="ListBox.chips ListBoxItem:selected">
+        <Setter Property="Background" Value="#EDEBE6" />
+        <Setter Property="BorderBrush" Value="#EDEBE6" />
+        <Setter Property="Foreground" Value="#0B0B0C" />
+    </Style>
+
+    <!--  A page of the top bar  -->
+    <Style Selector="Button.nav">
+        <Setter Property="Height" Value="52" />
+        <Setter Property="Padding" Value="12,2,12,0" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderBrush" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0,0,0,2" />
+        <Setter Property="CornerRadius" Value="0" />
+        <Setter Property="Foreground" Value="#9B9891" />
+        <Setter Property="FontFamily" Value="{StaticResource VpUi}" />
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="FontWeight" Value="Medium" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <ContentPresenter
+                    VerticalContentAlignment="Center"
+                    Background="{TemplateBinding Background}"
+                    BorderBrush="{TemplateBinding BorderBrush}"
+                    BorderThickness="{TemplateBinding BorderThickness}"
+                    Content="{TemplateBinding Content}"
+                    Padding="{TemplateBinding Padding}" />
+            </ControlTemplate>
+        </Setter>
+        <Setter Property="Transitions">
+            <Transitions>
+                <BrushTransition Property="BorderBrush" Duration="0:0:0.2" />
+            </Transitions>
+        </Setter>
+    </Style>
+    <Style Selector="Button.nav:pointerover">
+        <Setter Property="Foreground" Value="#EDEBE6" />
+    </Style>
+    <Style Selector="Button.nav.on">
+        <Setter Property="Foreground" Value="#EDEBE6" />
+        <Setter Property="BorderBrush" Value="#EDEBE6" />
+    </Style>
+</Styles>

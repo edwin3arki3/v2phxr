@@ -1,0 +1,119 @@
+name: Release notes
+
+# Keeps the desktop release pages in order:
+#  - puts docs/release-notes/v<version>.md onto the page of the current desktop release;
+#  - withdraws every older desktop release (makes it a draft, which only the repository's owners can see or
+#    download), so that only the current version can be downloaded. Nothing is deleted: a withdrawn release can be
+#    published again from its page.
+# The current version is the one in v2rayN/Directory.Build.props. Older releases are withdrawn only once the
+# current one is published, so there is never a moment without a download.
+#  - puts the newest Android app (the .apk files of the newest android-v* release) on the same page, so that
+#    Windows, Mac and Android are downloaded from one place, and withdraws the Android pages themselves.
+# iPhone builds go to TestFlight and have no files here.
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'docs/release-notes/v*'
+      - '.github/workflows/release-notes.yml'
+  workflow_run:
+    workflows: [ CI, Android ]
+    types: [ completed ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-notes
+  cancel-in-progress: false
+
+jobs:
+  notes:
+    name: Notes on the current release, older ones withdrawn
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v7
+      with:
+        ref: main
+
+    - name: Find the current desktop release
+      id: current
+      run: |
+        set -euo pipefail
+        version="$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' v2rayN/Directory.Build.props | head -1)"
+        tag="v$version"
+        published="no"
+        if [ "$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json isDraft -q .isDraft 2>/dev/null || echo missing)" = "false" ]; then
+          published="yes"
+        fi
+        echo "tag=$tag" >> "$GITHUB_OUTPUT"
+        echo "published=$published" >> "$GITHUB_OUTPUT"
+        echo "Current desktop version: $tag (published: $published)"
+
+    - name: Write the notes onto the current release
+      if: steps.current.outputs.published == 'yes'
+      run: |
+        set -euo pipefail
+        tag="${{ steps.current.outputs.tag }}"
+        file="docs/release-notes/$tag.md"
+        if [ ! -f "$file" ]; then
+          echo "No notes file for $tag"
+          exit 0
+        fi
+        cp "$file" notes.md
+
+        # The newest Android app, published or already withdrawn, goes on this page too
+        android="$(gh release list --repo "$GITHUB_REPOSITORY" --limit 200 --json tagName -q '.[].tagName' | grep '^android-v' | sort -V | tail -1 || true)"
+        if [ -n "$android" ]; then
+          mkdir -p apk
+          if gh release download "$android" --repo "$GITHUB_REPOSITORY" --pattern '*.apk' --dir apk --clobber; then
+            # APKs of an earlier Android version leave the page
+            gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json assets -q '.assets[].name' | { grep '\.apk$' || true; } | while read -r old; do
+              if [ ! -f "apk/$old" ]; then
+                gh release delete-asset "$tag" "$old" --repo "$GITHUB_REPOSITORY" --yes
+              fi
+            done
+            gh release upload "$tag" apk/*.apk --repo "$GITHUB_REPOSITORY" --clobber
+            phone="$(ls apk | grep 'arm64-v8a' | head -1 || true)"
+            {
+              echo
+              echo "### Android"
+              echo
+              echo "Android (${android#android-v}): install \`${phone:-the .apk}\` on your phone. The \`universal\` file is for phones the first one does not install on."
+            } >> notes.md
+            echo "$android: its apk files are on $tag"
+          fi
+        fi
+
+        gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --notes-file notes.md
+        echo "$tag: notes written"
+
+    - name: Withdraw the older desktop releases
+      if: steps.current.outputs.published == 'yes'
+      run: |
+        set -euo pipefail
+        current="${{ steps.current.outputs.tag }}"
+        gh release list --repo "$GITHUB_REPOSITORY" --limit 200 --json tagName,isDraft \
+          -q '.[] | select(.isDraft | not) | .tagName' | while read -r tag; do
+          case "$tag" in
+            android-v*)
+              # The Android app is downloaded from the desktop release's page
+              gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --draft
+              echo "$tag: withdrawn, its files are on $current"
+              continue ;;
+            v[0-9]*) ;;
+            *) continue ;;
+          esac
+          if [ "$tag" = "$current" ]; then
+            continue
+          fi
+          oldest="$(printf '%s\n%s\n' "$tag" "$current" | sort -V | head -1)"
+          if [ "$oldest" = "$tag" ]; then
+            gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --draft
+            echo "$tag: withdrawn"
+          fi
+        done
