@@ -3,16 +3,15 @@ package com.v2ray.ang.ui.mobile
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.viewModels
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -38,7 +37,6 @@ import com.v2ray.ang.handler.MmkvManager.rememberMmkvString
 import com.v2ray.ang.handler.SettingsChangeManager
 import com.v2ray.ang.root.RootManager
 import com.v2ray.ang.ui.mobile.base.BaseComponentActivity
-import com.v2ray.ang.ui.mobile.compose.AppTopBar
 import com.v2ray.ang.ui.mobile.compose.CollapsiblePreferenceGroupHeader
 import com.v2ray.ang.ui.mobile.compose.NavigationBarsSpacer
 import com.v2ray.ang.ui.mobile.compose.SettingsEditItem
@@ -46,6 +44,9 @@ import com.v2ray.ang.ui.mobile.compose.SettingsListItem
 import com.v2ray.ang.ui.mobile.compose.SettingsMenuItem
 import com.v2ray.ang.ui.mobile.compose.SettingsSwitchItem
 import com.v2ray.ang.ui.mobile.compose.ThemeManager
+import com.v2ray.ang.ui.mobile.compose.V2pher
+import com.v2ray.ang.ui.mobile.compose.V2pherPageHeader
+import com.v2ray.ang.ui.mobile.compose.V2pherProgressLine
 import com.v2ray.ang.ui.mobile.compose.verticalScrollbar
 import com.v2ray.ang.util.LogUtil
 import com.v2ray.ang.util.Utils
@@ -198,23 +199,28 @@ fun SettingsScreen(
     val modeEntries = stringArrayResource(R.array.mode_entries).toList()
     val modeValues = stringArrayResource(R.array.mode_value).toList()
 
-    Scaffold(
-        contentWindowInsets = WindowInsets(0),
-        topBar = {
-            AppTopBar(
-                title = stringResource(R.string.title_settings),
-                onBackClick = onBackClick,
-                isLoading = isLoading
-            )
-        }
-    ) { innerPadding ->
+    // v2pher: the Settings page, drawn as the desktop app draws its pages: the page named in big letters, then the
+    // groups of settings under small mono captions, their rows parted by lines.
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(V2pher.Ground)
+            .statusBarsPadding()
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
                 .verticalScrollbar(scrollState)
                 .verticalScroll(scrollState)
         ) {
+            V2pherPageHeader(
+                eyebrow = if (isLoading) "WORKING" else "PREFERENCES",
+                title = "Settings",
+                lead = "How the app looks, how the VPN tunnel is set up and how the core runs. " +
+                    "A change is stored as soon as it is made. Tap a caption to fold its group.",
+                onBack = onBackClick,
+            )
+            V2pherProgressLine(loading = isLoading)
             CollapsiblePreferenceGroupHeader(
                 title = stringResource(R.string.title_ui_settings),
                 expanded = uiSettingsExpanded,

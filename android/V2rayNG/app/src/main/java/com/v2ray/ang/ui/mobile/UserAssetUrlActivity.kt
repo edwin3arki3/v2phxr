@@ -2,24 +2,21 @@ package com.v2ray.ang.ui.mobile
 
 import android.os.Bundle
 import androidx.activity.viewModels
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -28,10 +25,14 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.v2ray.ang.R
 import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.ui.mobile.base.BaseComponentActivity
-import com.v2ray.ang.ui.mobile.compose.AppTopBar
 import com.v2ray.ang.ui.mobile.compose.DeleteConfirmDialog
 import com.v2ray.ang.ui.mobile.compose.FormTextField
 import com.v2ray.ang.ui.mobile.compose.NavigationBarsSpacer
+import com.v2ray.ang.ui.mobile.compose.V2pher
+import com.v2ray.ang.ui.mobile.compose.V2pherPageHeader
+import com.v2ray.ang.ui.mobile.compose.V2pherPrimaryButton
+import com.v2ray.ang.ui.mobile.compose.V2pherRowDivider
+import com.v2ray.ang.ui.mobile.compose.V2pherTextAction
 import com.v2ray.ang.util.Utils
 import com.v2ray.ang.vm.UserAssetUrlViewModel
 import kotlinx.coroutines.launch
@@ -118,22 +119,29 @@ fun UserAssetUrlScreen(
     var isUrlError by rememberSaveable(editAssetId) { mutableStateOf(false) }
     var showDeleteConfirm by rememberSaveable(editAssetId) { mutableStateOf(false) }
 
-    Scaffold(
-        contentWindowInsets = WindowInsets(0),
-        topBar = {
-            AppTopBar(
-                title = stringResource(R.string.title_user_asset_add_url),
-                onBackClick = onBackClick,
-                actions = {
-                    if (editAssetId.isNotEmpty()) {
-                        IconButton(onClick = { showDeleteConfirm = true }) {
-                            Icon(
-                                painterResource(R.drawable.ic_delete_24dp),
-                                contentDescription = stringResource(R.string.acc_delete)
-                            )
-                        }
-                    }
-                    IconButton(onClick = {
+    // v2pher: the page of one asset URL, drawn as the desktop app draws its pages: the page named in big letters,
+    // saving as its main button, removing as plain red words, and the two fields under them.
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(V2pher.Ground)
+            .statusBarsPadding()
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .imePadding()
+                .verticalScroll(rememberScrollState())
+        ) {
+            V2pherPageHeader(
+                eyebrow = "ASSET FILE",
+                title = if (editAssetId.isNotEmpty()) "Edit the URL" else "Add a URL",
+                lead = "A data file the app downloads from an address and keeps with its other asset files.",
+                onBack = onBackClick,
+            ) {
+                V2pherPrimaryButton(
+                    text = stringResource(R.string.acc_save),
+                    onClick = {
                         val remarksErr = remarks.isBlank()
                         val urlErr = url.isBlank()
 
@@ -144,25 +152,18 @@ fun UserAssetUrlScreen(
                         if (!hasError) {
                             onSave(remarks, url)
                         }
-                    }) {
-                        Icon(
-                            painterResource(R.drawable.ic_fab_check),
-                            contentDescription = stringResource(R.string.acc_save)
-                        )
                     }
+                )
+                if (editAssetId.isNotEmpty()) {
+                    V2pherTextAction(
+                        text = stringResource(R.string.acc_delete),
+                        onClick = { showDeleteConfirm = true },
+                        color = V2pher.Red
+                    )
                 }
-            )
-        }
-    ) { innerPadding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .consumeWindowInsets(innerPadding)
-                .imePadding()
-                .verticalScroll(rememberScrollState())
-                .padding(vertical = 8.dp)
-        ) {
+            }
+            V2pherRowDivider()
+            Spacer(modifier = Modifier.height(8.dp))
             FormTextField(
                 label = stringResource(R.string.sub_setting_remarks),
                 value = remarks,

@@ -8,27 +8,22 @@ import android.text.format.DateFormat
 import android.text.format.Formatter
 import androidx.activity.viewModels
 import androidx.annotation.StringRes
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.wrapContentSize
-import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -41,11 +36,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
@@ -57,11 +52,20 @@ import com.v2ray.ang.extension.toastSuccess
 import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.ui.mobile.base.HelperBaseComponentActivity
 import com.v2ray.ang.ui.mobile.compose.AppDropdownMenuItems
-import com.v2ray.ang.ui.mobile.compose.AppTopBar
 import com.v2ray.ang.ui.mobile.compose.DeleteConfirmDialog
-import com.v2ray.ang.ui.mobile.compose.ItemDivider
 import com.v2ray.ang.ui.mobile.compose.NavigationBarsBottomPadding
-import com.v2ray.ang.ui.mobile.compose.SettingsListItem
+import com.v2ray.ang.ui.mobile.compose.SelectListDialog
+import com.v2ray.ang.ui.mobile.compose.V2pher
+import com.v2ray.ang.ui.mobile.compose.V2pherEyebrow
+import com.v2ray.ang.ui.mobile.compose.V2pherOutlineButton
+import com.v2ray.ang.ui.mobile.compose.V2pherPageHeader
+import com.v2ray.ang.ui.mobile.compose.V2pherPageMargin
+import com.v2ray.ang.ui.mobile.compose.V2pherPanel
+import com.v2ray.ang.ui.mobile.compose.V2pherPrimaryButton
+import com.v2ray.ang.ui.mobile.compose.V2pherProgressLine
+import com.v2ray.ang.ui.mobile.compose.V2pherRowDivider
+import com.v2ray.ang.ui.mobile.compose.V2pherSelectField
+import com.v2ray.ang.ui.mobile.compose.V2pherTextAction
 import com.v2ray.ang.ui.mobile.compose.verticalScrollbar
 import com.v2ray.ang.util.LogUtil
 import com.v2ray.ang.util.Utils
@@ -204,6 +208,10 @@ class UserAssetActivity : HelperBaseComponentActivity() {
     }
 }
 
+/**
+ * v2pher: the Asset files page, drawn as the desktop app draws its pages: the page named in big letters, its
+ * actions as buttons, where the geo files are fetched from on a panel, and the files as rows parted by lines.
+ */
 @Composable
 internal fun UserAssetScreen(
     uiState: UserAssetUiState,
@@ -220,27 +228,44 @@ internal fun UserAssetScreen(
     onRemoveAsset: (String, String) -> Unit
 ) {
     var showAddMenu by rememberSaveable { mutableStateOf(false) }
+    var showSourceDialog by rememberSaveable { mutableStateOf(false) }
     var deleteTarget by rememberSaveable(stateSaver = AssetDeleteTarget.Saver) { mutableStateOf<AssetDeleteTarget?>(null) }
     val listState = rememberLazyListState()
+    // The source shown is the one stored, or the first when what is stored is none of them
+    val shownSource = geoFilesSourcesList.find { it == geoFilesSource } ?: geoFilesSourcesList.firstOrNull()
 
-    Scaffold(
-        contentWindowInsets = WindowInsets(0),
-        topBar = {
-            AppTopBar(
-                title = stringResource(R.string.title_user_asset_setting),
-                onBackClick = onBackClick,
-                isLoading = isLoading,
-                actions = {
-                    Box(modifier = Modifier.wrapContentSize(Alignment.TopEnd)) {
-                        IconButton(onClick = { showAddMenu = true }) {
-                            Icon(painterResource(R.drawable.ic_add_24dp), contentDescription = stringResource(R.string.acc_add_asset))
-                        }
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(V2pher.Ground)
+            .statusBarsPadding()
+    ) {
+        LazyColumn(
+            state = listState,
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScrollbar(listState),
+            contentPadding = NavigationBarsBottomPadding()
+        ) {
+            item(key = "page_header") {
+                V2pherPageHeader(
+                    eyebrow = when {
+                        isLoading -> "WORKING"
+                        uiState.assets.size == 1 -> "1 FILE"
+                        else -> "${uiState.assets.size} FILES"
+                    },
+                    title = "Asset files",
+                    lead = "The data files the routing rules read: which sites and addresses belong to which " +
+                        "country or list. Download them again to bring them up to date.",
+                    onBack = onBackClick,
+                ) {
+                    V2pherPrimaryButton(text = "Download all", onClick = onDownloadClick)
+                    Box {
+                        V2pherOutlineButton(text = stringResource(R.string.menu_item_add_asset), onClick = { showAddMenu = true })
                         DropdownMenu(
                             expanded = showAddMenu,
                             onDismissRequest = { showAddMenu = false },
-                            containerColor = MaterialTheme.colorScheme.surface,
-                            offset = DpOffset(x = 0.dp, y = 0.dp),
-                            modifier = Modifier.wrapContentWidth(Alignment.End)
+                            containerColor = V2pher.SurfaceHigh
                         ) {
                             AppDropdownMenuItems(AddAssetMenuAction.entries, { it.labelRes }) { action ->
                                 showAddMenu = false
@@ -252,36 +277,41 @@ internal fun UserAssetScreen(
                             }
                         }
                     }
-                    IconButton(onClick = onDownloadClick) {
-                        Icon(painterResource(R.drawable.ic_cloud_download_24dp), contentDescription = stringResource(R.string.acc_download_file))
+                }
+            }
+            item(key = "geo_source") {
+                V2pherPanel(
+                    caption = "SOURCE OF THE GEO FILES",
+                    modifier = Modifier.padding(horizontal = V2pherPageMargin)
+                ) {
+                    Text(
+                        text = "Where the geo files are downloaded from. Choosing a source is optional.",
+                        color = V2pher.Dim,
+                        fontFamily = V2pher.Sans,
+                        fontSize = 13.sp,
+                        lineHeight = 18.sp,
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    V2pherSelectField(value = shownSource.orEmpty(), onClick = { showSourceDialog = true })
+                }
+            }
+            item(key = "files_caption") {
+                Column {
+                    V2pherEyebrow(
+                        text = "FILES",
+                        modifier = Modifier.padding(start = V2pherPageMargin, end = V2pherPageMargin, top = 28.dp, bottom = 10.dp)
+                    )
+                    V2pherProgressLine(loading = isLoading)
+                    if (uiState.assets.isEmpty() && !isLoading) {
+                        Text(
+                            text = "No asset files yet.",
+                            modifier = Modifier.padding(horizontal = V2pherPageMargin, vertical = 16.dp),
+                            color = V2pher.Dim,
+                            fontFamily = V2pher.Sans,
+                            fontSize = 14.sp
+                        )
                     }
                 }
-            )
-        }
-    ) { innerPadding ->
-        LazyColumn(
-            state = listState,
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .verticalScrollbar(listState),
-            contentPadding = NavigationBarsBottomPadding()
-        ) {
-            item(key = "geo_source") {
-                SettingsListItem(
-                    title = stringResource(R.string.asset_geo_files_sources),
-                    entries = geoFilesSourcesList,
-                    values = geoFilesSourcesList,
-                    selectedValue = geoFilesSource,
-                    onSelected = { onGeoSourceSelected(it) }
-                )
-            }
-            item {
-                Text(
-                    text = stringResource(R.string.title_user_asset_setting),
-                    style = MaterialTheme.typography.bodyLarge,
-                    modifier = Modifier.padding(16.dp)
-                )
             }
             itemsIndexed(items = uiState.assets, key = { _, item -> item.guid }) { _, item ->
                 UserAssetItem(
@@ -293,11 +323,25 @@ internal fun UserAssetScreen(
                         deleteTarget = AssetDeleteTarget(item.guid, item.assetUrl.remarks)
                     }
                 )
-                ItemDivider()
+                V2pherRowDivider()
             }
         }
     }
 
+    if (showSourceDialog) {
+        SelectListDialog(
+            title = stringResource(R.string.asset_geo_files_sources),
+            options = geoFilesSourcesList,
+            optionText = { it },
+            selectedOption = shownSource,
+            onSelected = { value ->
+                showSourceDialog = false
+                onGeoSourceSelected(value)
+            },
+            onDismiss = { showSourceDialog = false },
+            showRadio = true
+        )
+    }
 
     deleteTarget?.let { asset ->
         DeleteConfirmDialog(
@@ -312,6 +356,7 @@ internal fun UserAssetScreen(
     }
 }
 
+/** One asset file: its name, its size and date in the mono font, and what can be done with it. */
 @Composable
 private fun UserAssetItem(
     item: AssetUrlCache,
@@ -336,52 +381,43 @@ private fun UserAssetItem(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(8.dp),
+            .padding(start = V2pherPageMargin, end = 10.dp, top = 12.dp, bottom = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .padding(8.dp)
-        ) {
+        Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = item.assetUrl.remarks,
-                style = MaterialTheme.typography.bodyLarge,
+                color = V2pher.Text,
+                fontFamily = V2pher.Sans,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 15.sp,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
-            Spacer(modifier = Modifier.height(4.dp))
+            Spacer(modifier = Modifier.height(3.dp))
             Text(
                 text = propertiesText,
-                style = MaterialTheme.typography.bodySmall,
+                color = if (fileMetadata != null) V2pher.Dim else V2pher.Yellow,
+                fontFamily = V2pher.Mono,
+                fontSize = 12.sp,
                 maxLines = 1,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                overflow = TextOverflow.Ellipsis
             )
             if (isDownloading) {
-                Spacer(modifier = Modifier.height(4.dp))
+                Spacer(modifier = Modifier.height(8.dp))
                 LinearProgressIndicator(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = 2.dp),
-                    color = MaterialTheme.colorScheme.secondary
+                        .height(2.dp),
+                    color = V2pher.Green,
+                    trackColor = V2pher.Edge
                 )
             }
         }
+        Spacer(modifier = Modifier.width(8.dp))
         if (showEditButton) {
-            IconButton(onClick = onEdit) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_edit_24dp),
-                    contentDescription = stringResource(R.string.acc_edit),
-                    modifier = Modifier.size(24.dp)
-                )
-            }
+            V2pherTextAction(text = stringResource(R.string.acc_edit), onClick = onEdit)
         }
-        IconButton(onClick = onDeleteClick) {
-            Icon(
-                painter = painterResource(R.drawable.ic_delete_24dp),
-                contentDescription = stringResource(R.string.acc_delete),
-                modifier = Modifier.size(24.dp)
-            )
-        }
+        V2pherTextAction(text = stringResource(R.string.acc_delete), onClick = onDeleteClick)
     }
 }

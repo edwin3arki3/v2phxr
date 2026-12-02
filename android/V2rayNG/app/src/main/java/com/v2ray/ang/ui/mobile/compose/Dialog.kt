@@ -2,44 +2,139 @@ package com.v2ray.ang.ui.mobile.compose
 
 import android.graphics.Bitmap
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.text.selection.TextSelectionColors
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.RadioButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.v2ray.ang.R
+
+/*
+ * v2pher: the app's dialogs, in the app's language: a panel a shade above the ground with an edge around it, the
+ * title in semibold Sans, what it says in dim letters, the main button cream and the other outlined, and choices
+ * as rows parted by lines.
+ */
+
+/**
+ * The frame every dialog of the app is drawn in: material's alert dialog, given the panel's colour, its 12dp
+ * corners and a 1dp edge. [confirmButton] and [dismissButton] are best made of [V2pherDialogButton].
+ */
+@Composable
+fun V2pherAlertDialog(
+    onDismissRequest: () -> Unit,
+    confirmButton: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+    dismissButton: @Composable (() -> Unit)? = null,
+    title: String? = null,
+    text: @Composable (() -> Unit)? = null,
+) {
+    AlertDialog(
+        onDismissRequest = onDismissRequest,
+        confirmButton = confirmButton,
+        modifier = modifier.border(1.dp, V2pher.Edge, V2pher.Panel),
+        dismissButton = dismissButton,
+        title = title?.let { shown ->
+            {
+                Text(
+                    text = shown,
+                    color = V2pher.Text,
+                    fontFamily = V2pher.Sans,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 18.sp,
+                    lineHeight = 24.sp,
+                    letterSpacing = (-0.3).sp,
+                )
+            }
+        },
+        text = text,
+        shape = V2pher.Panel,
+        containerColor = V2pher.Surface,
+        titleContentColor = V2pher.Text,
+        textContentColor = V2pher.Dim,
+        tonalElevation = 0.dp,
+    )
+}
+
+/**
+ * A button of a dialog: cream with dark letters when it is the [primary] one, outlined otherwise; [leading] is
+ * drawn before its text, in the colour of the letters.
+ */
+@Composable
+fun V2pherDialogButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    primary: Boolean = false,
+    leading: (@Composable () -> Unit)? = null,
+) {
+    if (leading == null) {
+        if (primary) V2pherPrimaryButton(text = text, onClick = onClick, modifier = modifier)
+        else V2pherOutlineButton(text = text, onClick = onClick, modifier = modifier)
+        return
+    }
+    val letters = if (primary) V2pher.Ground else V2pher.Text
+    Row(
+        modifier = modifier
+            .defaultMinSize(minWidth = 40.dp, minHeight = 40.dp)
+            .clip(V2pher.Control)
+            .then(
+                if (primary) Modifier.background(V2pher.Text)
+                else Modifier.border(1.dp, V2pher.Edge, V2pher.Control)
+            )
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        CompositionLocalProvider(LocalContentColor provides letters) {
+            leading()
+        }
+        Spacer(Modifier.width(8.dp))
+        Text(
+            text = text,
+            color = letters,
+            fontFamily = V2pher.Sans,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = 14.sp,
+            maxLines = 1,
+        )
+    }
+}
 
 @Composable
 fun ConfirmDialog(
@@ -60,38 +155,38 @@ fun ConfirmDialog(
         else confirmFocusRequester.requestFocus()
     }
 
-    AlertDialog(
+    V2pherAlertDialog(
         onDismissRequest = onDismiss,
-        title = title?.let { { Text(it) } },
+        title = title,
         text = {
             Text(
                 text = message,
                 modifier = Modifier.fillMaxWidth(),
-                style = MaterialTheme.typography.bodyMedium,
+                color = V2pher.Dim,
+                fontFamily = V2pher.Sans,
+                fontSize = 14.sp,
+                lineHeight = 20.sp,
                 textAlign = messageTextAlign
             )
         },
         confirmButton = {
-            TextButton(
+            V2pherDialogButton(
+                text = confirmText,
                 onClick = { onConfirm(); onDismiss() },
-                modifier = Modifier.focusRequester(confirmFocusRequester)
-            ) {
-                confirmIcon?.invoke()
-                if (confirmIcon != null) Spacer(Modifier.width(8.dp))
-                Text(confirmText)
-            }
+                modifier = Modifier.focusRequester(confirmFocusRequester),
+                primary = true,
+                leading = confirmIcon
+            )
         },
         dismissButton = dismissText?.let { text ->
             {
-                TextButton(
+                V2pherDialogButton(
+                    text = text,
                     onClick = onDismiss,
                     modifier = Modifier.focusRequester(dismissFocusRequester)
-                ) {
-                    Text(text)
-                }
+                )
             }
-        },
-        containerColor = MaterialTheme.colorScheme.surface
+        }
     )
 }
 
@@ -135,43 +230,45 @@ fun InputDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    AlertDialog(
+    V2pherAlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(title) },
+        title = title,
         text = {
             Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 fields.forEachIndexed { index, field ->
-                    OutlinedTextField(
-                        value = field.value,
-                        onValueChange = { onFieldChange(index, it) },
-                        label = { Text(field.label) },
-                        singleLine = false,
-                        maxLines = 5,
-                        visualTransformation = field.visualTransformation,
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedContainerColor = Color.Transparent,
-                            unfocusedContainerColor = Color.Transparent,
-                            cursorColor = MaterialTheme.colorScheme.secondary,
-                            selectionColors = TextSelectionColors(
-                                handleColor = MaterialTheme.colorScheme.secondary,
-                                backgroundColor = MaterialTheme.colorScheme.secondary.copy(alpha = 0.4f)
-                            )
-                        ),
-                        modifier = Modifier.fillMaxWidth()
-                    )
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        Text(
+                            text = field.label,
+                            color = V2pher.Dim,
+                            fontFamily = V2pher.Mono,
+                            fontSize = 12.sp,
+                            lineHeight = 16.sp,
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        // What is typed here is an address, a port, a name or a path: the mono font
+                        V2pherTextInput(
+                            value = field.value,
+                            onValueChange = { onFieldChange(index, it) },
+                            singleLine = false,
+                            maxLines = 5,
+                            mono = true,
+                            visualTransformation = field.visualTransformation,
+                        )
+                    }
                 }
             }
         },
         confirmButton = {
-            TextButton(onClick = onConfirm) { Text(confirmText) }
+            V2pherDialogButton(text = confirmText, onClick = onConfirm, primary = true)
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text(dismissText) }
-        },
-        containerColor = MaterialTheme.colorScheme.surface
+            V2pherDialogButton(text = dismissText, onClick = onDismiss)
+        }
     )
 }
 
@@ -181,7 +278,7 @@ fun QRCodeDialog(
     onDismiss: () -> Unit
 ) {
     if (bitmap == null) return
-    AlertDialog(
+    V2pherAlertDialog(
         onDismissRequest = onDismiss,
         text = {
             Image(
@@ -190,17 +287,56 @@ fun QRCodeDialog(
                 modifier = Modifier
                     .fillMaxWidth()
                     .aspectRatio(1f)
+                    .clip(V2pher.Control)
             )
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_close)) }
-        },
-        containerColor = MaterialTheme.colorScheme.surface
+            V2pherDialogButton(text = stringResource(R.string.action_close), onClick = onDismiss)
+        }
     )
 }
 
+/** One choice of a list in a dialog: a radio mark when [showRadio], then what it is called. */
+@Composable
+internal fun V2pherChoiceRow(
+    text: String,
+    selected: Boolean,
+    showRadio: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .defaultMinSize(minHeight = 48.dp)
+            .then(
+                if (showRadio) Modifier.selectable(
+                    selected = selected,
+                    onClick = onClick,
+                    role = Role.RadioButton
+                ) else Modifier.clickable(onClick = onClick)
+            )
+            .padding(vertical = 12.dp, horizontal = 2.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (showRadio) {
+            V2pherRadioMark(selected = selected)
+            Spacer(modifier = Modifier.width(12.dp))
+        }
+        Text(
+            text = text,
+            modifier = Modifier.weight(1f),
+            color = V2pher.Text,
+            fontFamily = V2pher.Sans,
+            fontWeight = if (showRadio && selected) FontWeight.SemiBold else FontWeight.Normal,
+            fontSize = 14.sp,
+            lineHeight = 20.sp,
+        )
+    }
+}
+
 /**
- * When showRadio is true, displays RadioButton (single selection mode);
+ * When showRadio is true, displays a radio mark (single selection mode);
  * otherwise, plain clickable list mode.
  * The selectedOption parameter is used to highlight the selected item only when showRadio is true.
  */
@@ -214,48 +350,25 @@ fun <T> SelectListDialog(
     selectedOption: T? = null,
     showRadio: Boolean = false
 ) {
-    AlertDialog(
+    V2pherAlertDialog(
         onDismissRequest = onDismiss,
-        title = title?.let { { Text(it) } },
+        title = title,
         text = {
             LazyColumn {
-                items(options) { option ->
-                    val isSelected = option == selectedOption
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .then(
-                                if (showRadio) Modifier.selectable(
-                                    selected = isSelected,
-                                    onClick = { onSelected(option) },
-                                    role = Role.RadioButton
-                                ) else Modifier.clickable { onSelected(option) }
-                            )
-                            .padding(vertical = 12.dp, horizontal = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        if (showRadio) {
-                            RadioButton(
-                                selected = isSelected,
-                                onClick = null
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                        }
-                        Text(
-                            text = optionText(option),
-                            style = MaterialTheme.typography.bodyMedium,
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
+                itemsIndexed(options) { index, option ->
+                    V2pherChoiceRow(
+                        text = optionText(option),
+                        selected = option == selectedOption,
+                        showRadio = showRadio,
+                        onClick = { onSelected(option) }
+                    )
+                    if (index < options.lastIndex) V2pherRowDivider()
                 }
             }
         },
         confirmButton = {},
         dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.action_cancel))
-            }
-        },
-        containerColor = MaterialTheme.colorScheme.surface
+            V2pherDialogButton(text = stringResource(R.string.action_cancel), onClick = onDismiss)
+        }
     )
 }

@@ -1,10 +1,8 @@
 package com.v2ray.ang.ui.mobile.compose
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -17,25 +15,19 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsBottomHeight
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.text.selection.TextSelectionColors
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CheckboxDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -43,14 +35,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -61,7 +53,11 @@ import com.v2ray.ang.R
 import com.v2ray.ang.util.AppIconFetcher
 import sh.calvin.reorderable.ReorderableCollectionItemScope
 
-@OptIn(ExperimentalMaterial3Api::class)
+/**
+ * v2pher: the bar over a screen that has no page header of its own, in the app's language: the ground's colour, a
+ * back arrow, the title in semibold Sans, the actions as they are passed, and a line under it that moves while
+ * the screen is loading. In search mode the title gives way to a filled field.
+ */
 @Composable
 fun AppTopBar(
     title: String,
@@ -75,46 +71,61 @@ fun AppTopBar(
     navigationIcon: @Composable (() -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {}
 ) {
-    Column {
-        TopAppBar(
-            title = {
-                if (isSearchActive) {
-                    SearchInputField(
-                        query = searchQuery,
-                        onQueryChange = onSearchQueryChange,
-                        placeholder = searchPlaceholder
-                    )
-                } else {
-                    Text(text = title)
-                }
-            },
-            navigationIcon = {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(V2pher.Ground)
+            .statusBarsPadding()
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(56.dp)
+                .padding(horizontal = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            CompositionLocalProvider(LocalContentColor provides V2pher.Text) {
                 if (navigationIcon != null) {
                     navigationIcon()
                 } else {
                     IconButton(onClick = if (isSearchActive) onSearchClose else onBackClick) {
                         Icon(
                             painter = painterResource(R.drawable.ic_arrow_back_24dp),
-                            contentDescription = stringResource(R.string.acc_back)
+                            contentDescription = stringResource(R.string.acc_back),
+                            tint = V2pher.Dim,
+                            modifier = Modifier.size(22.dp)
                         )
                     }
                 }
-            },
-            actions = actions,
-            colors = TopAppBarDefaults.topAppBarColors(
-                containerColor = MaterialTheme.colorScheme.surface,
-                titleContentColor = MaterialTheme.colorScheme.onSurface,
-                navigationIconContentColor = MaterialTheme.colorScheme.onSurface,
-                actionIconContentColor = MaterialTheme.colorScheme.onSurface
-            )
-        )
-        AnimatedVisibility(
-            visible = isLoading,
-            enter = expandVertically(),
-            exit = shrinkVertically()
-        ) {
-            LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.secondary)
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(horizontal = 4.dp),
+                    contentAlignment = Alignment.CenterStart
+                ) {
+                    if (isSearchActive) {
+                        SearchInputField(
+                            query = searchQuery,
+                            onQueryChange = onSearchQueryChange,
+                            placeholder = searchPlaceholder
+                        )
+                    } else {
+                        Text(
+                            text = title,
+                            color = V2pher.Text,
+                            fontFamily = V2pher.Sans,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 18.sp,
+                            letterSpacing = (-0.3).sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically, content = actions)
+            }
         }
+        V2pherProgressLine(loading = isLoading)
     }
 }
 
@@ -126,37 +137,22 @@ private fun SearchInputField(
 ) {
     val focusRequester = remember { FocusRequester() }
     LaunchedEffect(Unit) { focusRequester.requestFocus() }
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        OutlinedTextField(
-            value = query,
-            onValueChange = onQueryChange,
-            singleLine = true,
-            textStyle = TextStyle(color = MaterialTheme.colorScheme.onSurface, fontSize = 16.sp),
-            placeholder = { if (placeholder != null) Text(placeholder, style = TextStyle(color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 16.sp)) },
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedContainerColor = Color.Transparent,
-                unfocusedContainerColor = Color.Transparent,
-                focusedBorderColor = Color.Transparent,
-                unfocusedBorderColor = Color.Transparent,
-                cursorColor = MaterialTheme.colorScheme.secondary,
-                selectionColors = TextSelectionColors(
-                    handleColor = MaterialTheme.colorScheme.secondary,
-                    backgroundColor = MaterialTheme.colorScheme.secondary.copy(alpha = 0.4f)
-                )
-            ),
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-            modifier = Modifier
-                .weight(1f)
-                .focusRequester(focusRequester)
-        )
-        if (query.isNotEmpty()) {
-            IconButton(onClick = { onQueryChange("") }) {
-                Icon(painterResource(android.R.drawable.ic_menu_close_clear_cancel), "Clear")
-            }
-        }
+    val clear: (@Composable () -> Unit)? = if (query.isNotEmpty()) {
+        { V2pherTextAction(text = "Clear", onClick = { onQueryChange("") }) }
+    } else {
+        null
     }
+    V2pherTextInput(
+        value = query,
+        onValueChange = onQueryChange,
+        modifier = Modifier.focusRequester(focusRequester),
+        placeholder = placeholder.orEmpty(),
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        trailing = clear
+    )
 }
 
+/** One app of a list to choose from: its icon, its name, its package in the mono font, and whether it is chosen. */
 @Composable
 fun AppListItem(
     appName: String,
@@ -170,8 +166,8 @@ fun AppListItem(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .clickable { onCheckedChange(!checked) }
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .toggleable(value = checked, role = Role.Checkbox, onValueChange = onCheckedChange)
+            .padding(horizontal = V2pherPageMargin, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         val model = remember(icon, packageName) {
@@ -189,39 +185,41 @@ fun AppListItem(
         AsyncImage(
             model = model,
             contentDescription = null,
-            modifier = Modifier.size(40.dp),
+            modifier = Modifier.size(36.dp),
             contentScale = ContentScale.Fit,
             error = painterResource(R.drawable.ic_image_24dp),
             fallback = painterResource(R.drawable.ic_image_24dp)
         )
-        Spacer(modifier = Modifier.width(16.dp))
+        Spacer(modifier = Modifier.width(14.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = appName,
-                style = MaterialTheme.typography.bodyLarge,
+                color = V2pher.Text,
+                fontFamily = V2pher.Sans,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 15.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
             Spacer(modifier = Modifier.height(2.dp))
             Text(
                 text = packageName,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = V2pher.Dim,
+                fontFamily = V2pher.Mono,
+                fontSize = 12.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
         }
-        Checkbox(
-            checked = checked,
-            onCheckedChange = onCheckedChange,
-            colors = CheckboxDefaults.colors(checkedColor = MaterialTheme.colorScheme.secondary)
-        )
+        Spacer(modifier = Modifier.width(12.dp))
+        V2pherCheckMark(checked = checked)
     }
 }
 
+/** The line between two rows of a list. */
 @Composable
 fun ItemDivider() {
-    AppDivider(modifier = Modifier.padding(horizontal = 12.dp))
+    V2pherRowDivider()
 }
 
 @Composable
@@ -241,6 +239,7 @@ fun NavigationBarsBottomPadding(): PaddingValues {
     return PaddingValues(bottom = bottom)
 }
 
+/** The version the app is, and its id when given, in the mono font under a small caption. */
 @Composable
 fun VersionInfoBlock(
     versionText: String,
@@ -250,13 +249,14 @@ fun VersionInfoBlock(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
+            .padding(start = V2pherPageMargin, end = V2pherPageMargin, top = 24.dp, bottom = 16.dp)
     ) {
-        Text(text = versionText, style = MaterialTheme.typography.bodySmall)
+        V2pherEyebrow(text = "VERSION")
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(text = versionText, color = V2pher.Text, fontFamily = V2pher.Mono, fontSize = 13.sp)
         if (appIdText != null) {
             Spacer(modifier = Modifier.height(4.dp))
-            Text(text = appIdText, style = MaterialTheme.typography.bodySmall)
+            Text(text = appIdText, color = V2pher.Dim, fontFamily = V2pher.Mono, fontSize = 12.sp)
         }
     }
 }

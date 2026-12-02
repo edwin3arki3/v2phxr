@@ -4,15 +4,15 @@ import android.content.Intent
 import android.os.Bundle
 import androidx.activity.viewModels
 import androidx.annotation.StringRes
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -20,7 +20,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
@@ -34,13 +33,20 @@ import com.v2ray.ang.R
 import com.v2ray.ang.dto.entities.WebDavConfig
 import com.v2ray.ang.handler.SettingsManager
 import com.v2ray.ang.ui.mobile.base.HelperBaseComponentActivity
-import com.v2ray.ang.ui.mobile.compose.AppTopBar
 import com.v2ray.ang.ui.mobile.compose.DeleteConfirmDialog
 import com.v2ray.ang.ui.mobile.compose.InputDialog
 import com.v2ray.ang.ui.mobile.compose.InputField
 import com.v2ray.ang.ui.mobile.compose.NavigationBarsSpacer
 import com.v2ray.ang.ui.mobile.compose.SelectListDialog
-import com.v2ray.ang.ui.mobile.compose.SettingsMenuItem
+import com.v2ray.ang.ui.mobile.compose.V2pher
+import com.v2ray.ang.ui.mobile.compose.V2pherEyebrow
+import com.v2ray.ang.ui.mobile.compose.V2pherNavRow
+import com.v2ray.ang.ui.mobile.compose.V2pherOutlineButton
+import com.v2ray.ang.ui.mobile.compose.V2pherPageHeader
+import com.v2ray.ang.ui.mobile.compose.V2pherPageMargin
+import com.v2ray.ang.ui.mobile.compose.V2pherPrimaryButton
+import com.v2ray.ang.ui.mobile.compose.V2pherProgressLine
+import com.v2ray.ang.ui.mobile.compose.V2pherRowDivider
 import com.v2ray.ang.vm.BackupViewModel
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -162,50 +168,65 @@ fun BackupScreen(
 
     val webDavSummary = currentWebDavConfig?.baseUrl
 
-    Scaffold(
-        contentWindowInsets = WindowInsets(0),
-        topBar = {
-            AppTopBar(
-                title = stringResource(R.string.title_configuration_backup_restore),
-                onBackClick = onBackClick,
-                isLoading = isLoading
-            )
-        }
-    ) { innerPadding ->
+    // v2pher: the Backup page, drawn as the desktop app draws its pages: the page named in big letters, its main
+    // actions as buttons, and the rest as rows parted by lines under small mono captions.
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(V2pher.Ground)
+            .statusBarsPadding()
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
                 .verticalScroll(rememberScrollState())
         ) {
-            SettingsMenuItem(
-                icon = painterResource(R.drawable.ic_backup_24dp),
-                title = stringResource(R.string.title_configuration_backup),
-                onClick = { showBackupDialog = true }
+            V2pherPageHeader(
+                eyebrow = if (isLoading) "WORKING" else "YOUR CONFIGURATION",
+                title = "Backup",
+                lead = "Keep a copy of your servers, subscriptions and settings in a file or on a WebDAV server, " +
+                    "and bring it back on this or another device.",
+                onBack = onBackClick,
+            ) {
+                V2pherPrimaryButton(
+                    text = stringResource(R.string.title_configuration_backup),
+                    onClick = { showBackupDialog = true }
+                )
+                V2pherOutlineButton(
+                    text = stringResource(R.string.title_configuration_restore),
+                    onClick = { showRestoreDialog = true }
+                )
+                V2pherOutlineButton(
+                    text = stringResource(R.string.title_configuration_share),
+                    onClick = onShareClick
+                )
+            }
+            V2pherProgressLine(loading = isLoading)
+
+            V2pherEyebrow(
+                text = "WEBDAV",
+                modifier = Modifier.padding(start = V2pherPageMargin, end = V2pherPageMargin, top = 24.dp, bottom = 10.dp)
             )
-            SettingsMenuItem(
-                icon = painterResource(R.drawable.ic_share_24dp),
-                title = stringResource(R.string.title_configuration_share),
-                onClick = onShareClick
-            )
-            SettingsMenuItem(
-                icon = painterResource(R.drawable.ic_restore_24dp),
-                title = stringResource(R.string.title_configuration_restore),
-                onClick = { showRestoreDialog = true }
-            )
-            SettingsMenuItem(
-                icon = painterResource(R.drawable.ic_delete_24dp),
-                title = stringResource(R.string.title_profile_storage_cleanup),
-                subtitle = stringResource(R.string.summary_profile_storage_cleanup),
-                onClick = { showCleanupDialog = true }
-            )
-            Spacer(modifier = Modifier.height(16.dp))
-            SettingsMenuItem(
-                icon = painterResource(R.drawable.ic_settings_24dp),
+            V2pherRowDivider()
+            V2pherNavRow(
                 title = stringResource(R.string.title_webdav_config_setting),
-                subtitle = webDavSummary,
+                detail = webDavSummary,
+                detailMono = true,
+                tag = if (webDavSummary.isNullOrEmpty()) "NOT SET" else null,
                 onClick = { showWebDavDialog = true }
             )
+
+            V2pherEyebrow(
+                text = "REPAIR",
+                modifier = Modifier.padding(start = V2pherPageMargin, end = V2pherPageMargin, top = 24.dp, bottom = 10.dp)
+            )
+            V2pherRowDivider()
+            V2pherNavRow(
+                title = stringResource(R.string.title_profile_storage_cleanup),
+                detail = stringResource(R.string.summary_profile_storage_cleanup),
+                onClick = { showCleanupDialog = true }
+            )
+            Spacer(modifier = Modifier.height(24.dp))
             NavigationBarsSpacer()
         }
     }

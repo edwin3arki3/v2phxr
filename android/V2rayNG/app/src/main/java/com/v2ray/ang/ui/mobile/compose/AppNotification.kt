@@ -7,7 +7,9 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -24,10 +26,8 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -114,12 +114,14 @@ private val NotificationTopOffset = 64.dp
 // Bottom offset (80.dp) to elevate card above navigation bar and bottom action bars
 private val NotificationBottomOffset = 80.dp
 
-// Notification Colors
-private val notificationNormalBgLight = Color(0xD9353A3E)
-private val notificationNormalBgDark = Color(0xD94A4F54)
-private val notificationSuccessBg = Color(0xD9388E3C)
-private val notificationErrorBg = Color(0xD9D50000)
-private val notificationInfoBg = Color(0xD93F51B5)
+// v2pher: every notification is drawn on the same raised panel; what kind it is shows in the colour of the mark
+// before its text: green for what went well, red for what failed, yellow for what to take note of, dim otherwise.
+private fun notificationSignal(type: AppNotificationType): Color = when (type) {
+    AppNotificationType.NORMAL -> V2pher.Dim
+    AppNotificationType.SUCCESS -> V2pher.Green
+    AppNotificationType.ERROR -> V2pher.Red
+    AppNotificationType.INFO -> V2pher.Yellow
+}
 
 @Composable
 fun AppNotificationHost(
@@ -171,13 +173,7 @@ fun AppNotificationHost(
                 }
             ) {
                 if (data != null) {
-                    val isDark = LocalDarkTheme.current
-                    val bgColor = when (data.type) {
-                        AppNotificationType.NORMAL -> if (isDark) notificationNormalBgDark else notificationNormalBgLight
-                        AppNotificationType.SUCCESS -> notificationSuccessBg
-                        AppNotificationType.ERROR -> notificationErrorBg
-                        AppNotificationType.INFO -> notificationInfoBg
-                    }
+                    val signal = notificationSignal(data.type)
 
                     val textScrollState = rememberScrollState()
                     Surface(
@@ -186,14 +182,23 @@ fun AppNotificationHost(
                             .widthIn(max = 420.dp)
                             .heightIn(max = maxNotificationCardHeight)
                             .clickable { onDismiss() },
-                        shape = RoundedCornerShape(20.dp),
-                        color = bgColor,
+                        shape = V2pher.Panel,
+                        color = V2pher.SurfaceHigh,
+                        border = BorderStroke(1.dp, V2pher.Edge),
                         shadowElevation = 6.dp
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp),
+                            modifier = Modifier.padding(start = 14.dp, end = 10.dp, top = 12.dp, bottom = 12.dp),
                             verticalAlignment = Alignment.Top
                         ) {
+                            // The mark of what kind of notification it is, level with the first line of the text
+                            Box(
+                                modifier = Modifier
+                                    .padding(top = 6.dp)
+                                    .size(8.dp)
+                                    .background(signal, RoundedCornerShape(2.dp))
+                            )
+                            Spacer(modifier = Modifier.width(12.dp))
                             Box(
                                 modifier = Modifier
                                     .weight(1f)
@@ -202,11 +207,10 @@ fun AppNotificationHost(
                             ) {
                                 Text(
                                     text = data.message.toString(),
-                                    style = MaterialTheme.typography.bodyMedium.copy(
-                                        fontSize = 14.sp,
-                                        lineHeight = 19.sp
-                                    ),
-                                    color = Color.White,
+                                    color = V2pher.Text,
+                                    fontFamily = V2pher.Sans,
+                                    fontSize = 14.sp,
+                                    lineHeight = 20.sp,
                                     maxLines = 50,
                                     overflow = TextOverflow.Clip
                                 )
@@ -223,11 +227,11 @@ fun AppNotificationHost(
 
 @Composable
 private fun CloseButton(onClick: () -> Unit) {
-    val iconColor = Color.White.copy(alpha = 0.8f)
+    val iconColor = V2pher.Dim
     Box(
         modifier = Modifier
             .size(24.dp)
-            .clip(CircleShape)
+            .clip(V2pher.Control)
             .clickable { onClick() },
         contentAlignment = Alignment.Center
     ) {

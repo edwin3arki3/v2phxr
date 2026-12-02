@@ -2,31 +2,31 @@ package com.v2ray.ang.ui.mobile
 
 import android.os.Bundle
 import androidx.activity.viewModels
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.v2ray.ang.R
 import com.v2ray.ang.ui.mobile.base.BaseComponentActivity
-import com.v2ray.ang.ui.mobile.compose.AppTopBar
 import com.v2ray.ang.ui.mobile.compose.NavigationBarsSpacer
-import com.v2ray.ang.ui.mobile.compose.SettingsMenuItem
 import com.v2ray.ang.ui.mobile.compose.SettingsSwitchItem
+import com.v2ray.ang.ui.mobile.compose.V2pher
+import com.v2ray.ang.ui.mobile.compose.V2pherAlertDialog
+import com.v2ray.ang.ui.mobile.compose.V2pherDialogButton
+import com.v2ray.ang.ui.mobile.compose.V2pherPageHeader
+import com.v2ray.ang.ui.mobile.compose.V2pherPrimaryButton
+import com.v2ray.ang.ui.mobile.compose.V2pherProgressLine
 import com.v2ray.ang.ui.mobile.compose.VersionInfoBlock
 import com.v2ray.ang.ui.mobile.compose.verticalScrollbar
 import com.v2ray.ang.util.Utils
@@ -49,6 +49,10 @@ class CheckUpdateActivity : BaseComponentActivity() {
     }
 }
 
+/**
+ * v2pher: the Updates page, drawn as the desktop app draws its pages: the page named in big letters, the check as
+ * its one button, the choice of pre-releases as a row with the app's switch, and the version in the mono font.
+ */
 @Composable
 fun CheckUpdateScreen(
     viewModel: CheckUpdateViewModel,
@@ -61,32 +65,34 @@ fun CheckUpdateScreen(
     val showUpdateDialog by viewModel.showUpdateDialog.collectAsStateWithLifecycle()
     val updateResult by viewModel.updateResult.collectAsStateWithLifecycle()
 
-    Scaffold(
-        contentWindowInsets = WindowInsets(0),
-        topBar = {
-            AppTopBar(
-                title = stringResource(R.string.update_check_for_update),
-                onBackClick = onBackClick,
-                isLoading = isLoading
-            )
-        }
-    ) { innerPadding ->
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(V2pher.Ground)
+            .statusBarsPadding()
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
                 .verticalScroll(rememberScrollState())
         ) {
+            V2pherPageHeader(
+                eyebrow = if (isLoading) "CHECKING" else "NEW VERSIONS",
+                title = "Updates",
+                lead = "Ask whether a newer version of the app has been released. When there is one, you are shown " +
+                    "what is new in it and where to get it.",
+                onBack = onBackClick,
+            ) {
+                V2pherPrimaryButton(
+                    text = stringResource(R.string.update_check_for_update),
+                    onClick = { viewModel.checkForUpdates() }
+                )
+            }
+            V2pherProgressLine(loading = isLoading)
             SettingsSwitchItem(
-                icon = painterResource(R.drawable.ic_source_code_24dp),
                 title = stringResource(R.string.update_check_pre_release),
                 checked = checkPreRelease,
                 onCheckedChange = { viewModel.toggleCheckPreRelease(it) }
-            )
-            SettingsMenuItem(
-                icon = painterResource(R.drawable.ic_check_update_24dp),
-                title = stringResource(R.string.update_check_for_update),
-                onClick = { viewModel.checkForUpdates() }
             )
             VersionInfoBlock(versionText = viewModel.versionText)
             NavigationBarsSpacer()
@@ -95,9 +101,9 @@ fun CheckUpdateScreen(
 
     if (showUpdateDialog && updateResult != null) {
         val result = updateResult!!
-        AlertDialog(
+        V2pherAlertDialog(
             onDismissRequest = { viewModel.dismissUpdateDialog() },
-            title = { Text(stringResource(R.string.update_new_version_found, result.latestVersion ?: "")) },
+            title = stringResource(R.string.update_new_version_found, result.latestVersion ?: ""),
             text = {
                 val scrollState = rememberScrollState()
                 Text(
@@ -105,23 +111,29 @@ fun CheckUpdateScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .verticalScroll(scrollState)
-                        .verticalScrollbar(scrollState)
+                        .verticalScrollbar(scrollState),
+                    color = V2pher.Dim,
+                    fontFamily = V2pher.Sans,
+                    fontSize = 14.sp,
+                    lineHeight = 20.sp
                 )
             },
             confirmButton = {
-                TextButton(onClick = {
-                    viewModel.dismissUpdateDialog()
-                    result.downloadUrl?.let { Utils.openUri(context, it) }
-                }) {
-                    Text(stringResource(R.string.update_now))
-                }
+                V2pherDialogButton(
+                    text = stringResource(R.string.update_now),
+                    onClick = {
+                        viewModel.dismissUpdateDialog()
+                        result.downloadUrl?.let { Utils.openUri(context, it) }
+                    },
+                    primary = true
+                )
             },
             dismissButton = {
-                TextButton(onClick = { viewModel.dismissUpdateDialog() }) {
-                    Text(stringResource(R.string.action_cancel))
-                }
-            },
-            containerColor = MaterialTheme.colorScheme.surface
+                V2pherDialogButton(
+                    text = stringResource(R.string.action_cancel),
+                    onClick = { viewModel.dismissUpdateDialog() }
+                )
+            }
         )
     }
 }

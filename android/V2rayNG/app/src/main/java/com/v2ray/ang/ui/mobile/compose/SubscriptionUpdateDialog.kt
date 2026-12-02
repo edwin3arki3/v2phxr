@@ -1,13 +1,15 @@
 package com.v2ray.ang.ui.mobile.compose
 
 import androidx.compose.foundation.layout.Column
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.v2ray.ang.R
@@ -42,50 +44,53 @@ fun SubscriptionUpdateDialog(
     }
     val options: SubscriptionUpdateOptions = updateViewModel.updateOptions.collectAsStateWithLifecycle().value ?: return
 
-    AlertDialog(
+    V2pherAlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(text = stringResource(R.string.title_sub_update)) },
+        title = stringResource(R.string.title_sub_update),
         text = {
-            Column {
-                SettingsSwitchItem(
-                    title = stringResource(R.string.title_sub_update),
-                    checked = options[SubscriptionUpdateOption.UPDATE],
-                    onCheckedChange = { updateViewModel.setUpdateOption(SubscriptionUpdateOption.UPDATE, it) }
-                )
-                SettingsSwitchItem(
-                    title = stringResource(R.string.title_pref_auto_test_after_update_subscription),
-                    summary = stringResource(R.string.summary_pref_auto_test_after_update_subscription),
-                    checked = options[SubscriptionUpdateOption.TEST_AFTER],
-                    onCheckedChange = { updateViewModel.setUpdateOption(SubscriptionUpdateOption.TEST_AFTER, it) }
-                )
-                SettingsSwitchItem(
-                    title = stringResource(R.string.title_pref_auto_remove_invalid_after_test),
-                    summary = stringResource(R.string.summary_pref_auto_remove_invalid_after_test),
-                    checked = options[SubscriptionUpdateOption.REMOVE_INVALID_AFTER_TEST],
-                    enabled = options[SubscriptionUpdateOption.TEST_AFTER],
-                    onCheckedChange = { updateViewModel.setUpdateOption(SubscriptionUpdateOption.REMOVE_INVALID_AFTER_TEST, it) }
-                )
-                SettingsSwitchItem(
-                    title = stringResource(R.string.title_pref_auto_sort_after_test),
-                    summary = stringResource(R.string.summary_pref_auto_sort_after_test),
-                    checked = options[SubscriptionUpdateOption.SORT_AFTER_TEST],
-                    enabled = options[SubscriptionUpdateOption.TEST_AFTER],
-                    onCheckedChange = { updateViewModel.setUpdateOption(SubscriptionUpdateOption.SORT_AFTER_TEST, it) }
-                )
+            // v2pher: the rows keep to the dialog's own margin, and scroll when they are taller than it
+            CompositionLocalProvider(LocalSettingsRowInset provides 0.dp) {
+                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                    SettingsSwitchItem(
+                        title = stringResource(R.string.title_sub_update),
+                        checked = options[SubscriptionUpdateOption.UPDATE],
+                        onCheckedChange = { updateViewModel.setUpdateOption(SubscriptionUpdateOption.UPDATE, it) }
+                    )
+                    SettingsSwitchItem(
+                        title = stringResource(R.string.title_pref_auto_test_after_update_subscription),
+                        summary = stringResource(R.string.summary_pref_auto_test_after_update_subscription),
+                        checked = options[SubscriptionUpdateOption.TEST_AFTER],
+                        onCheckedChange = { updateViewModel.setUpdateOption(SubscriptionUpdateOption.TEST_AFTER, it) }
+                    )
+                    SettingsSwitchItem(
+                        title = stringResource(R.string.title_pref_auto_remove_invalid_after_test),
+                        summary = stringResource(R.string.summary_pref_auto_remove_invalid_after_test),
+                        checked = options[SubscriptionUpdateOption.REMOVE_INVALID_AFTER_TEST],
+                        enabled = options[SubscriptionUpdateOption.TEST_AFTER],
+                        onCheckedChange = { updateViewModel.setUpdateOption(SubscriptionUpdateOption.REMOVE_INVALID_AFTER_TEST, it) }
+                    )
+                    SettingsSwitchItem(
+                        title = stringResource(R.string.title_pref_auto_sort_after_test),
+                        summary = stringResource(R.string.summary_pref_auto_sort_after_test),
+                        checked = options[SubscriptionUpdateOption.SORT_AFTER_TEST],
+                        enabled = options[SubscriptionUpdateOption.TEST_AFTER],
+                        onCheckedChange = { updateViewModel.setUpdateOption(SubscriptionUpdateOption.SORT_AFTER_TEST, it) }
+                    )
+                }
             }
         },
         confirmButton = {
-            TextButton(onClick = {
-                onDismiss()
-                updateViewModel.updateSubscriptions(subId, onLoadingStateChanged, onUpdated, storedSubscriptions)
-            }) {
-                Text(text = stringResource(R.string.action_ok))
-            }
+            V2pherDialogButton(
+                text = stringResource(R.string.action_ok),
+                onClick = {
+                    onDismiss()
+                    updateViewModel.updateSubscriptions(subId, onLoadingStateChanged, onUpdated, storedSubscriptions)
+                },
+                primary = true
+            )
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(text = stringResource(R.string.action_cancel))
-            }
+            V2pherDialogButton(text = stringResource(R.string.action_cancel), onClick = onDismiss)
         }
     )
 }
