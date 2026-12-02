@@ -53,13 +53,12 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
                 }
             }
 
-            // What goes around the VPN, as the user left it on the Excluded page
-            let exclusions = Exclusions.load()
-            if exclusions.count > 0 {
-                SharedLog.write("Excluded: \(exclusions.entries.count) listed, local network \(exclusions.localNetwork ? "direct" : "through the VPN")\(exclusions.iranianSites ? ", .ir sites direct" : "")")
-            }
+            // The rules as the user left them on the Routing page
+            let routing = RoutingSettings.load()
+            let active = routing.active.map { "\($0.name) (\($0.action.word.lowercased()))" }
+            SharedLog.write("Rules: \(active.isEmpty ? "none" : active.joined(separator: ", ")); IPv6 \(routing.ipv6 ? "on" : "off")")
 
-            self.setTunnelNetworkSettings(Self.networkSettings(exclusions)) { error in
+            self.setTunnelNetworkSettings(Self.networkSettings(routing)) { error in
                 if let error {
                     fail("iOS refused the tunnel settings: \(error.localizedDescription)")
                     return
@@ -74,7 +73,7 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
                         link: link,
                         appFragment: request.fragment,
                         addresses: addresses,
-                        exclusions: exclusions,
+                        routing: routing,
                         tunFD: fd
                     ) else {
                         fail("The configuration could not be written.")
@@ -119,36 +118,31 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
 
     // MARK: -
 
-    private static func networkSettings(_ exclusions: Exclusions) -> NEPacketTunnelNetworkSettings {
+    private static func networkSettings(_ routing: RoutingSettings) -> NEPacketTunnelNetworkSettings {
         let settings = NEPacketTunnelNetworkSettings(tunnelRemoteAddress: "254.1.1.1")
         settings.mtu = NSNumber(value: XrayConfig.mtu)
 
         let v4 = NEIPv4Settings(addresses: ["198.18.0.1"], subnetMasks: ["255.255.255.252"])
         v4.includedRoutes = [NEIPv4Route.default()]
-        // Excluded addresses never enter the tunnel at all: iOS sends them out the ordinary way
+        // These never enter the tunnel at all: iOS sends them out the ordinary way
         var around4: [NEIPv4Route] = [
             NEIPv4Route(destinationAddress: "169.254.0.0", subnetMask: "255.255.0.0"),
         ]
-        if exclusions.localNetwork {
+        if routing.bypassLAN {
             // The local network stays reachable: printers, the router's page, AirPlay
             around4.append(NEIPv4Route(destinationAddress: "10.0.0.0", subnetMask: "255.0.0.0"))
             around4.append(NEIPv4Route(destinationAddress: "172.16.0.0", subnetMask: "255.240.0.0"))
             around4.append(NEIPv4Route(destinationAddress: "192.168.0.0", subnetMask: "255.255.0.0"))
         }
-        for route in exclusions.routes4 {
-            around4.append(NEIPv4Route(destinationAddress: route.address, subnetMask: route.mask))
-        }
         v4.excludedRoutes = around4
         settings.ipv4Settings = v4
 
-        // IPv6 goes into the tunnel as well, so that it cannot go around it
+        // IPv6 goes into the tunnel as well, so that it cannot go around it. With IPv6 switched off on the Routing
+        // page it still comes in here, and is refused inside.
         let v6 = NEIPv6Settings(addresses: ["fd6e:a81b:704f:1211::1"], networkPrefixLengths: [64])
         v6.includedRoutes = [NEIPv6Route.default()]
-        let around6 = exclusions.routes6.map {
-            NEIPv6Route(destinationAddress: $0.address, networkPrefixLength: NSNumber(value: $0.prefix))
-        }
-        if !around6.isEmpty {
-            v6.excludedRoutes = around6
+        if routing.bypassLAN {
+            v6.excludedRoutes = [NEIPv6Route(destinationAddress: "fc00::", networkPrefixLength: 7)]
         }
         settings.ipv6Settings = v6
 

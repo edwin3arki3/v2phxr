@@ -7,7 +7,7 @@ struct HomeView: View {
     @EnvironmentObject private var vpn: VPN
     @EnvironmentObject private var session: Session
     @EnvironmentObject private var account: Account
-    @EnvironmentObject private var exclusions: ExclusionStore
+    @EnvironmentObject private var routing: RoutingStore
     @Binding var tab: AppTab
     @State private var confirmingSignOut = false
 
@@ -82,13 +82,24 @@ struct HomeView: View {
                 }
 
                 Section {
-                    NavigationLink {
-                        ExcludedView()
+                    Button {
+                        tab = .routing
                     } label: {
-                        LabeledContent("Excluded", value: "\(exclusions.value.count)")
+                        HStack {
+                            Text("Direct Rules")
+                            Spacer(minLength: 8)
+                            Text("\(routing.value.directCount)")
+                                .foregroundStyle(.secondary)
+                            Image(systemName: "chevron.right")
+                                .font(.footnote.weight(.semibold))
+                                .foregroundStyle(.tertiary)
+                        }
+                        .contentShape(Rectangle())
                     }
+                    .buttonStyle(.plain)
+                    .accessibilityHint("Opens Routing")
                 } footer: {
-                    Text("Sites and addresses that go around the VPN.")
+                    Text("Routing rules that send sites and addresses around the VPN.")
                 }
 
                 Section("Connection") {

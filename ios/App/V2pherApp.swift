@@ -6,7 +6,7 @@ struct V2pherApp: App {
     @StateObject private var vpn: VPN
     @StateObject private var session: Session
     @StateObject private var account: Account
-    @StateObject private var exclusions = ExclusionStore()
+    @StateObject private var routing = RoutingStore()
 
     init() {
         let store = Store()
@@ -25,7 +25,7 @@ struct V2pherApp: App {
                 .environmentObject(vpn)
                 .environmentObject(session)
                 .environmentObject(account)
-                .environmentObject(exclusions)
+                .environmentObject(routing)
         }
     }
 }
