@@ -14,3 +14,4 @@ The first version that looks like v2pher instead of PattNG.
 - Android TV still has PattNG's layout.
 
 **Which file:** `arm64-v8a` for nearly every phone; `universal` for the Android Studio emulator. Android 10 or newer. On an emulator with 16 KB memory pages Android shows an "App Compatibility" notice at start; tap OK, the app runs.
+
