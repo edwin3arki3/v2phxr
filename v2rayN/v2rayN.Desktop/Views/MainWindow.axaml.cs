@@ -473,6 +473,18 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>
                 _homeView.OpenExcludedAppsRequested += (_, _) => ShowPage(EPage.Excluded);
                 _homeView.OpenChainRequested += (_, _) => ((System.Windows.Input.ICommand?)ViewModel?.AddProxyChainServerCmd)?.Execute(null);
                 // A route changed on Home (a hop added or removed): the list of servers and the core follow
+                _homeView.ViewModel.AskSudoPassword = async () =>
+                {
+                    // The same dialog v2rayN shows; it only closes with a password that sudo accepted
+                    var answer = await DialogHost.Show(new SudoPasswordInputView());
+                    var password = answer?.ToString();
+                    if (password.IsNullOrEmpty())
+                    {
+                        return false;
+                    }
+                    AppManager.Instance.LinuxSudoPwd = password;
+                    return true;
+                };
                 _homeView.ViewModel.RefreshServerList = async () =>
                 {
                     if (ViewModel?.ProfilesViewModel is { } profiles)

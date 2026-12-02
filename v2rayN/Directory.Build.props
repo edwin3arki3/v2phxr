@@ -2,7 +2,7 @@
 
     <PropertyGroup>
         <!-- v2pher: the version of v2pher itself. A release is the tag v<this version>; CI refuses a tag that does not match. -->
-        <Version>1.7.0</Version>
+        <Version>1.7.1</Version>
     </PropertyGroup>
 
     <PropertyGroup>

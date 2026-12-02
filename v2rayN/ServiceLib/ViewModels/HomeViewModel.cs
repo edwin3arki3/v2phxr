@@ -63,6 +63,25 @@ public partial class HomeViewModel : MyReactiveObject
     /// <summary>Set by the main window: reload the list of servers only.</summary>
     public Func<Task>? RefreshServerList { get; set; }
 
+    /// <summary>
+    /// Asks for the password of this computer's user, which macOS and Linux need to set up TUN, and keeps it for
+    /// as long as the app runs. True when a password that works was given. Set by the window.
+    /// </summary>
+    public Func<Task<bool>>? AskSudoPassword { get; set; }
+
+    /// <summary>
+    /// Away from Windows the core is started through sudo when TUN is on. True when the password for that is there,
+    /// asking for it if it is not.
+    /// </summary>
+    private async Task<bool> HaveTunPasswordAsync()
+    {
+        if (_demo || Utils.IsWindows() || !AppManager.Instance.LinuxSudoPwd.IsNullOrEmpty())
+        {
+            return true;
+        }
+        return AskSudoPassword != null && await AskSudoPassword();
+    }
+
     /// <summary>An unsaved chain just connected and works: the screen asks whether to keep it as a preset.</summary>
     public event Action? ChainWorked;
 
@@ -397,6 +416,13 @@ public partial class HomeViewModel : MyReactiveObject
         if (!on && !UseProxy)
         {
             await SetProxyAsync(true);
+        }
+        if (on && State == EHomeState.On && !await HaveTunPasswordAsync())
+        {
+            // No password, no TUN: the tick goes back
+            UseTun = true;
+            UseTun = false;
+            return;
         }
         UseTun = on;
         _config.HomeItem.UseTun = on;
@@ -950,8 +976,21 @@ public partial class HomeViewModel : MyReactiveObject
                     break;
 
                 default:
-                    handler.Proxy = System.Net.Http.HttpClient.DefaultProxy;
-                    handler.UseProxy = true;
+                    if (Utils.IsMacOS())
+                    {
+                        // As an app that follows the system's proxy settings would connect right now
+                        var (_, proxy) = await MacSystemProxyAsync();
+                        handler.UseProxy = proxy != null;
+                        if (proxy != null)
+                        {
+                            handler.Proxy = new System.Net.WebProxy(proxy);
+                        }
+                    }
+                    else
+                    {
+                        handler.Proxy = System.Net.Http.HttpClient.DefaultProxy;
+                        handler.UseProxy = true;
+                    }
                     break;
             }
             using var client = new System.Net.Http.HttpClient(handler) { Timeout = TimeSpan.FromSeconds(8) };
@@ -991,6 +1030,69 @@ public partial class HomeViewModel : MyReactiveObject
     }
 
     /// <summary>The first address any of the services reports, asked the given way; null when none answers.</summary>
+    /// <summary>
+    /// The proxy macOS sends web traffic through at this moment, read from the system itself (scutil --proxy):
+    /// null when there is none. Known is false when it cannot be told: the settings could not be read, or they
+    /// point at a script (PAC) that only a browser can follow.
+    /// </summary>
+    private static async Task<(bool Known, string? Proxy)> MacSystemProxyAsync()
+    {
+        try
+        {
+            using var process = new System.Diagnostics.Process();
+            process.StartInfo = new System.Diagnostics.ProcessStartInfo("/usr/sbin/scutil", "--proxy")
+            {
+                RedirectStandardOutput = true,
+                UseShellExecute = false,
+                CreateNoWindow = true,
+            };
+            process.Start();
+            var reading = process.StandardOutput.ReadToEndAsync();
+            if (await Task.WhenAny(reading, Task.Delay(4000)) != reading)
+            {
+                try
+                {
+                    process.Kill();
+                }
+                catch
+                {
+                    // Gone already
+                }
+                return (false, null);
+            }
+
+            var found = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var line in (await reading).Split('\n'))
+            {
+                var colon = line.IndexOf(':');
+                if (colon > 0)
+                {
+                    found[line[..colon].Trim()] = line[(colon + 1)..].Trim();
+                }
+            }
+            bool On(string name) => found.TryGetValue(name, out var value) && value == "1";
+            string? At(string kind, string scheme)
+            {
+                return On($"{kind}Enable") && found.TryGetValue($"{kind}Proxy", out var host) && !host.IsNullOrEmpty()
+                    && found.TryGetValue($"{kind}Port", out var port) && int.TryParse(port, out var number)
+                    ? $"{scheme}://{host}:{number}"
+                    : null;
+            }
+
+            var proxy = At("HTTPS", "http") ?? At("HTTP", "http") ?? At("SOCKS", "socks5");
+            if (proxy == null && On("ProxyAutoConfigEnable"))
+            {
+                return (false, null);
+            }
+            return (true, proxy);
+        }
+        catch (Exception ex)
+        {
+            Logging.SaveLog("Mac system proxy", ex);
+            return (false, null);
+        }
+    }
+
     private static async Task<Exit?> FirstAnswerAsync(string[] urls, EVia via)
     {
         foreach (var url in urls)
@@ -1116,11 +1218,17 @@ public partial class HomeViewModel : MyReactiveObject
                 LeakText = "Checking";
             }
             var tun = _config.TunModeItem.EnableTun;
-            if (!tun && !Utils.IsWindows())
+            if (!tun && Utils.IsLinux())
             {
                 // Without TUN the question is whether a connection that follows the system proxy leaves through the
-                // VPN. Only on Windows can the app make such a connection itself; elsewhere there is nothing to ask.
+                // VPN. On Windows and macOS the app can make such a connection itself; on Linux there is no one
+                // place the system proxy is kept, so there is nothing to ask.
                 SetLeak(null, "TUN only");
+                return;
+            }
+            if (!tun && Utils.IsMacOS() && !(await MacSystemProxyAsync()).Known)
+            {
+                SetLeak(null, "Not checked");
                 return;
             }
             var way = tun ? EVia.Direct : EVia.SystemProxy;
@@ -1281,6 +1389,12 @@ public partial class HomeViewModel : MyReactiveObject
             UseTun = true;
             Fail(0, "TUN mode needs administrator rights", "TUN sends all of this computer's traffic through the VPN, and Windows only lets an administrator set that up. The permission was not given. Restart v2pher as administrator to connect with TUN on, or connect now without TUN.", string.Empty);
             FailNeedsAdmin = true;
+            return;
+        }
+        if (UseTun && !await HaveTunPasswordAsync())
+        {
+            var computer = Utils.IsMacOS() ? "Mac" : "computer";
+            Fail(0, $"TUN mode needs your {computer}'s password", $"TUN sends all of this {computer}'s traffic through the VPN, and only an administrator may set that up. Press the switch again and type the password you log in to this {computer} with, or untick TUN to connect with the system proxy.", string.Empty);
             return;
         }
         _config.HomeItem.UseSystemProxy = UseProxy;
