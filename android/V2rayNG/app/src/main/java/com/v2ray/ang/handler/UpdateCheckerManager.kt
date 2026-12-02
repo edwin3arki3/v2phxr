@@ -14,8 +14,8 @@ import kotlinx.coroutines.withContext
 
 object UpdateCheckerManager {
     suspend fun checkForUpdate(includePreRelease: Boolean = false): CheckUpdateResult = withContext(Dispatchers.IO) {
-        // v2pher: the repository's releases are the desktop app's as well, and its "latest" release is always a
-        // desktop one. The list is read instead, and the newest release with an Android tag is taken from it.
+        // v2pher: the repository's releases are the desktop app's as well, and the Android app's files are put on the
+        // current desktop release's page. The list is read, and the newest release that carries them is taken.
         val url = AppConfig.APP_API_URL + "?per_page=100"
 
         val proxyUsername = SettingsManager.getSocksUsername()
@@ -47,7 +47,7 @@ object UpdateCheckerManager {
             return@withContext CheckUpdateResult(hasUpdate = false)
         }
 
-        val latestVersion = latestRelease.tagName.removePrefix(AppConfig.APP_RELEASE_TAG_PREFIX)
+        val latestVersion = androidVersionOf(latestRelease) ?: return@withContext CheckUpdateResult(hasUpdate = false)
         LogUtil.i(
             AppConfig.TAG,
             "Found new version: $latestVersion (current: ${BuildConfig.VERSION_NAME})"
@@ -67,11 +67,18 @@ object UpdateCheckerManager {
         }
     }
 
-    /** v2pher: the first of [releases], which GitHub lists newest first, that is an Android release. */
+    private val androidApk = Regex("^v2pher_(\\d+(?:\\.\\d+)*)_[A-Za-z0-9-]+\\.apk$")
+
+    /**
+     * v2pher: the version of the Android app among the files of [release]: Windows, Mac and Android are downloaded
+     * from one release page, where the Android files are named v2pher_<version>_<abi>.apk. Null when it has none.
+     */
+    internal fun androidVersionOf(release: GitHubRelease): String? =
+        release.assets.firstNotNullOfOrNull { androidApk.find(it.name)?.groupValues?.get(1) }
+
+    /** v2pher: the first of [releases], which GitHub lists newest first, that carries the Android app. */
     internal fun pickRelease(releases: List<GitHubRelease>, includePreRelease: Boolean): GitHubRelease? =
-        releases.firstOrNull {
-            it.tagName.startsWith(AppConfig.APP_RELEASE_TAG_PREFIX) && (includePreRelease || !it.prerelease)
-        }
+        releases.firstOrNull { androidVersionOf(it) != null && (includePreRelease || !it.prerelease) }
 
     private fun compareVersions(version1: String, version2: String): Int {
         // Compare all numeric segments so suffixed tags like "2.3.2-P1" work:

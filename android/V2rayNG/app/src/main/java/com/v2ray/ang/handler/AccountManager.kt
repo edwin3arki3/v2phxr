@@ -61,7 +61,7 @@ object AccountManager {
     private const val PREF_MESSAGE = "pref_v2pher_account_message"
     private const val PREF_SIGNUP_CLOSED = "pref_v2pher_signup_closed"
 
-    private const val DEFAULT_DOWNLOAD = "https://github.com/edwin3arki3/v2phxr/releases"
+    private const val DEFAULT_DOWNLOAD = "https://github.com/edwin3arki3/v2phxr/releases/latest"
     private const val CHECK_TASK_NAME = "v2pher_account_check"
     private const val CHECK_INTERVAL_MINUTES = 20L
     private const val TIMEOUT_SECONDS = 20L
