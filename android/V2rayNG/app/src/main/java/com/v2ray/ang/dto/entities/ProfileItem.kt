@@ -182,6 +182,24 @@ data class ProfileItem(
 
     /** The command line of this profile's core, written by hand in place of the one built from the settings; null follows the settings. */
     var aetherCommand: String? = null,
+
+    /** v2pher: the private key an SSH server is signed in to with, in place of a password, as its file reads; the desktop's SshPrivateKey. */
+    var sshPrivateKey: String? = null,
+
+    /** v2pher: the host keys an SSH server may show, one per line; null accepts the key it shows. The desktop's SshHostKey. */
+    var sshHostKey: String? = null,
+
+    /**
+     * v2pher: a DNS tunnel in front of the profile, see TunnelHelper: "masterdns" or "dnstt", null for none. The profile
+     * itself is then a SOCKS or an SSH server at the tunnel's local port, [server] the loopback address and
+     * [serverPort] that port, as on the desktop (TunnelKind and the fields after it).
+     */
+    var tunnelKind: String? = null,
+    var tunnelDomain: String? = null,
+    var tunnelKey: String? = null,
+    var tunnelMethod: String? = null,
+    var tunnelResolvers: String? = null,
+    var tunnelResolverMode: String? = null,
 ) {
 
     companion object {

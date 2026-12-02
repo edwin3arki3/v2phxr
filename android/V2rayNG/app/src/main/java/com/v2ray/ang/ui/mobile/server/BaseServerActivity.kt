@@ -516,6 +516,9 @@ abstract class BaseServerActivity : BaseComponentActivity() {
     protected fun ServerEditorScaffold(
         title: String,
         onSaveClick: () -> Unit,
+        // v2pher: an editor that says more of its kind of server than the common words gives its own.
+        headline: String = editorHeadline(),
+        lead: String = "How v2pher reaches this server. A field left empty keeps its default.",
         content: @Composable ColumnScope.() -> Unit
     ) {
         var showDeleteDialog by rememberSaveable { mutableStateOf(false) }
@@ -532,9 +535,9 @@ abstract class BaseServerActivity : BaseComponentActivity() {
         // it Delete in red, Cancel and Save.
         V2pherEditorPage(
             eyebrow = title,
-            title = editorHeadline(),
+            title = headline,
             onBack = { finish() },
-            lead = "How v2pher reaches this server. A field left empty keeps its default.",
+            lead = lead,
             focus = focus,
             onSave = onSaveClick,
             onDelete = if (editGuid.isNotEmpty() && running == false) {

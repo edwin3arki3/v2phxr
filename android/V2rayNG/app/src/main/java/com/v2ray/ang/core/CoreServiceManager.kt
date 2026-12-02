@@ -75,6 +75,10 @@ object CoreServiceManager {
     @Volatile
     private var aetherExitHandled = false
 
+    /** v2pher: set once a helper program's exit has stopped the service, so a second helper's exit is a no-op. */
+    @Volatile
+    private var tunnelExitHandled = false
+
     @Volatile
     private var isReloading = false
 
@@ -140,6 +144,8 @@ object CoreServiceManager {
             LogUtil.e(AppConfig.TAG, "StartCore-Manager: $message", e)
             MessageHelper.sendMsg2UI(service, AppConfig.MSG_STATE_START_FAILURE, userFacingReason(e))
             NotificationManager.cancelNotification()
+            // v2pher: nothing of a start that failed stays, its helper programs neither.
+            TunnelHelperManager.stopAll()
             return false
         }
     }
@@ -231,14 +237,52 @@ object CoreServiceManager {
             if (!goesOn()) return false
         }
 
+        // v2pher: the helper programs of the SSH servers and DNS tunnels this configuration goes through (the server
+        // itself, hops of its chain, members of its group) start before Xray, which reaches each at its local port.
+        // Helpers that run for the same profiles already, as at a reload, stay. One that is missing, or ends at
+        // once, refuses the session with its own words.
+        tunnelExitHandled = false
+        TunnelHelperManager.startFor(service, result.tunnelProfiles) { message -> onTunnelExit(guid, message) }?.let { message ->
+            LogUtil.w(
+                AppConfig.TAG,
+                "StartCore-Manager: ${service.javaClass.simpleName} ${if (isReload) "reload" else "start"} refused, a helper program did not start, guid=$guid"
+            )
+            throw StartFailure(message)
+        }
+        if (!goesOn()) {
+            TunnelHelperManager.stopAll()
+            return false
+        }
+
         try {
             launchNativeCore(service, guid, config, aether, result.content, vpnInterface, isReload)
         } catch (e: Exception) {
             // Setup failed after this attempt spawned the Aether process; release it with the rest.
             AetherCoreManager.stop()
+            TunnelHelperManager.stopAll()
             throw e
         }
         return true
+    }
+
+    /**
+     * v2pher: stops the service once a helper program has ended by itself while Xray runs on it, as when an SSH server
+     * refuses the password: the outbound that dials the helper's port leads nowhere then. [message] is the helper's
+     * last line, shown on the main screen as the Aether core's exit is, see [onAetherExit].
+     */
+    private fun onTunnelExit(guid: String, message: String) {
+        val control = serviceControl?.get() ?: return
+        val service = control.getService()
+        ContextCompat.getMainExecutor(service).execute {
+            if (tunnelExitHandled || !(isRunning() || isReloading) || serviceControl?.get() !== control) return@execute
+            tunnelExitHandled = true
+            LogUtil.e(
+                AppConfig.TAG,
+                "StartCore-Manager: a helper program exited while running, stopping ${service.javaClass.simpleName}, guid=$guid"
+            )
+            MessageHelper.sendMsg2UI(service, AppConfig.MSG_STATE_START_FAILURE, message)
+            control.stopService()
+        }
     }
 
     /**
@@ -251,6 +295,7 @@ object CoreServiceManager {
             "StartCore-Manager: ${service.javaClass.simpleName} ${if (isReload) "reload" else "start"} refused, $reason, guid=$guid"
         )
         AetherCoreManager.stop()
+        TunnelHelperManager.stopAll()
         throw StartFailure(message())
     }
 
@@ -440,6 +485,8 @@ object CoreServiceManager {
         NotificationManager.cancelNotification()
         cancelAetherWarmUp()
         AetherCoreManager.stop()
+        // v2pher: the helper programs of SSH servers and DNS tunnels end with the cores.
+        TunnelHelperManager.stopAll()
 
         if (isRunning()) {
             CoroutineScope(Dispatchers.IO).launch {
@@ -597,6 +644,7 @@ object CoreServiceManager {
             NotificationManager.cancelNotification()
             cancelAetherWarmUp()
             AetherCoreManager.stop()
+            TunnelHelperManager.stopAll()
             try {
                 coreController.stopLoop()
             } catch (e: Exception) {

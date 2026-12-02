@@ -17,6 +17,7 @@ import androidx.compose.runtime.remember
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
 import com.v2ray.ang.core.LauncherManager
+import com.v2ray.ang.core.TunnelHelper
 import com.v2ray.ang.dto.entities.ProfileItem
 import com.v2ray.ang.enums.EConfigType
 import com.v2ray.ang.enums.PermissionType
@@ -42,6 +43,7 @@ import com.v2ray.ang.ui.mobile.server.ServerHttpActivity
 import com.v2ray.ang.ui.mobile.server.ServerHysteria2Activity
 import com.v2ray.ang.ui.mobile.server.ServerMasqueActivity
 import com.v2ray.ang.ui.mobile.server.ServerProxyChainActivity
+import com.v2ray.ang.ui.mobile.server.ServerQuickActivity
 import com.v2ray.ang.ui.mobile.server.ServerShadowsocksActivity
 import com.v2ray.ang.ui.mobile.server.ServerSocksActivity
 import com.v2ray.ang.ui.mobile.server.ServerTrojanActivity
@@ -318,6 +320,14 @@ open class MainActivity : HelperBaseComponentActivity() {
             EConfigType.HYSTERIA2.value -> Intent(this, ServerHysteria2Activity::class.java)
             EConfigType.MASQUE.value -> Intent(this, ServerMasqueActivity::class.java)
             EConfigType.AETHER.value -> Intent(this, ServerAetherActivity::class.java)
+            // v2pher: an SSH server and the two DNS tunnels share one editor, which the kind tells apart
+            EConfigType.SSH.value -> Intent(this, ServerQuickActivity::class.java)
+            TunnelHelper.CREATE_DNSTT -> Intent(this, ServerQuickActivity::class.java).apply {
+                putExtra(ServerQuickActivity.EXTRA_KIND, TunnelHelper.DNSTT)
+            }
+            TunnelHelper.CREATE_MASTER_DNS -> Intent(this, ServerQuickActivity::class.java).apply {
+                putExtra(ServerQuickActivity.EXTRA_KIND, TunnelHelper.MASTER_DNS)
+            }
             else -> Intent(this, ServerHttpActivity::class.java).apply {
                 putExtra("createConfigType", createConfigType)
             }
@@ -349,7 +359,10 @@ open class MainActivity : HelperBaseComponentActivity() {
     }
 
     private fun editServer(guid: String, profile: ProfileItem) {
-        val activityClass = when (profile.configType) {
+        val activityClass = if (TunnelHelper.needsHelper(profile)) {
+            // v2pher: an SSH server, and a profile behind a DNS tunnel, which is a SOCKS or an SSH one, have one editor
+            ServerQuickActivity::class.java
+        } else when (profile.configType) {
             EConfigType.CUSTOM, EConfigType.CUSTOM_OUTBOUND -> ServerCustomConfigActivity::class.java
             EConfigType.POLICYGROUP -> ServerGroupActivity::class.java
             EConfigType.PROXYCHAIN -> ServerProxyChainActivity::class.java

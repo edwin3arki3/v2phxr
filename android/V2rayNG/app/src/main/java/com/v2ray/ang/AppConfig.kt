@@ -313,6 +313,9 @@ object AppConfig {
     const val V2RAYNFMTS = "v2rayn://"
     const val AETHER = "aether://"
 
+    /** v2pher: an SSH server, ssh://user:password@host:port#name, as the desktop app shares it. */
+    const val SSH = "ssh://"
+
     /** Give a good name to this, IDK*/
     const val VPN = "VPN"
     const val VPN_MTU = 1500

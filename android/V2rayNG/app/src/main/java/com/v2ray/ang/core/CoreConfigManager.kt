@@ -98,6 +98,11 @@ object CoreConfigManager {
             if (configContext.isCustom) {
                 return buildV2rayCustomConfig(configContext)
             }
+            // v2pher: a test from the list starts no helper program, so a configuration that goes through an SSH server
+            // or a DNS tunnel is not built for one; it is tested once connected.
+            if (tunnelProfilesOf(configContext.resolvedOutbounds).isNotEmpty()) {
+                return ConfigResult(status = false, guid = guid, errorMessage = TunnelHelper.NOT_TESTED, needsTunnelHelper = true)
+            }
             // Only the primary outbound is measured, beside the fallback a group that is the primary names.
             unresolvedNameFailure(context, guid, configContext.resolvedOutbounds.take(1).firstNotNullOfOrNull { it.unresolvedHop })?.let { return it }
             val dependency = AetherDependency.of(configContext.resolvedOutbounds.take(1))
@@ -634,8 +639,19 @@ object CoreConfigManager {
             guid = configContext.guid,
             content = content,
             aetherCore = core,
+            tunnelProfiles = tunnelProfilesOf(configContext.resolvedOutbounds),
         )
     }
+
+    /**
+     * v2pher: the profiles among [resolvedOutbounds] that are reached through a helper program, see [TunnelHelper]: the
+     * selected profile, the hops of its chain, the members of its group, and what the routing rules send to.
+     */
+    internal fun tunnelProfilesOf(resolvedOutbounds: List<CoreConfigContext.ResolvedOutbound>): List<ProfileItem> =
+        resolvedOutbounds
+            .flatMap { outbound -> outbound.resolvedEntries.map { it.profile } + outbound.entry.profile }
+            .filter { TunnelHelper.needsHelper(it) }
+            .distinctBy { TunnelHelper.keyOf(it) }
 
     /**
      * PattNG: has what the Aether [core] sends out leave through Xray: the secondary-socks inbound on

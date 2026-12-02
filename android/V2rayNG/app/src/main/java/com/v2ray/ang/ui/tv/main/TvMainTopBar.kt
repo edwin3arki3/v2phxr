@@ -191,7 +191,7 @@ internal fun TvMainTopBar(
                                 TvToolbarAction.Add -> MenuButton(
                                     painterResource(R.drawable.ic_add_24dp), stringResource(R.string.menu_item_add_config), focus
                                 ) { close ->
-                                    ImportMenuAction.entries.forEach { item -> TvMenuItem(item.labelRes) { close(); onAction(item.action) } }
+                                    ImportMenuAction.entries.forEach { item -> TvMenuItem(item.labelRes, item.label) { close(); onAction(item.action) } }
                                 }
                                 TvToolbarAction.Restart -> TvIconButton(
                                     painterResource(R.drawable.ic_restore_24dp), stringResource(R.string.title_service_restart),
@@ -225,9 +225,9 @@ internal fun TvMainTopBar(
 }
 
 @Composable
-private fun TvMenuItem(labelRes: Int, onClick: () -> Unit) {
+private fun TvMenuItem(labelRes: Int, label: String? = null, onClick: () -> Unit) {
     DropdownMenuItem(
-        text = { Text(stringResource(labelRes)) },
+        text = { Text(label ?: stringResource(labelRes)) },
         modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp).dpadFocusOutline(cornerRadius = 10.dp),
         onClick = onClick
     )

@@ -68,6 +68,7 @@ import com.v2ray.ang.ui.mobile.compose.V2pher
 import com.v2ray.ang.ui.mobile.compose.V2pherFlags
 import com.v2ray.ang.R
 import com.v2ray.ang.core.AetherCore
+import com.v2ray.ang.core.TunnelHelper
 import com.v2ray.ang.dto.LocateTarget
 import com.v2ray.ang.dto.entities.ProfileItem
 import com.v2ray.ang.dto.entities.ServersCache
@@ -152,6 +153,10 @@ internal fun serverProtocolDescription(
     if (profile.configType == EConfigType.AETHER) {
         // The tunnel from the outside in, so a profile that runs Psiphon or Tor alone is not named after a WARP protocol it never opens.
         parts.add(AetherCore.of(profile).path(aetherProtocolLabel).joinToString(" → "))
+    }
+    // v2pher: a profile behind a DNS tunnel names the tunnel after its type, as the desktop's list does.
+    if (TunnelHelper.isTunnel(profile)) {
+        parts.add(TunnelHelper.nameOf(profile.tunnelKind))
     }
     profile.network?.let { network ->
         if (network.isNotBlank() && !network.equals("tcp", ignoreCase = true)) {

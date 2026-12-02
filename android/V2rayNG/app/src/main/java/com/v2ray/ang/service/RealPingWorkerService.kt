@@ -5,6 +5,7 @@ import com.v2ray.ang.core.AetherDelayTester
 import com.v2ray.ang.core.CoreConfigContextBuilder
 import com.v2ray.ang.core.CoreConfigManager
 import com.v2ray.ang.core.CoreNativeManager
+import com.v2ray.ang.core.TunnelHelper
 import com.v2ray.ang.dto.RealPingEvent
 import com.v2ray.ang.dto.entities.ProfileEntry
 import com.v2ray.ang.enums.EConfigType
@@ -27,6 +28,9 @@ import java.util.UUID
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.concurrent.thread
+
+/** v2pher: what a test reports of a server it does not test: no delay and no failure, as before any test. */
+private const val NOT_TESTED = 0L
 
 internal object RealPingExecutionLimiter {
     private val customConfigMutex = Mutex()
@@ -131,7 +135,9 @@ class RealPingWorkerService(
 
         val configResult = CoreConfigManager.getV2rayConfig4Speedtest(context, guid)
         if (!configResult.status) {
-            return retFailure
+            // v2pher: a server behind SSH or a DNS tunnel needs its helper program, which a test from the list does
+            // not start: nothing is said of it (0, not tested), rather than that it cannot be reached.
+            return if (configResult.needsTunnelHelper) NOT_TESTED else retFailure
         }
         val aether = configResult.aetherCore
         if (aether != null) {
@@ -171,6 +177,10 @@ class RealPingWorkerService(
         val config = MmkvManager.decodeServerConfig(guid) ?: return retFailure
         if (config.configType == EConfigType.AETHER) {
             return AetherDelayTester.reachability(config)
+        }
+        // v2pher: the address of a DNS tunnel's profile is the tunnel's local port, which says nothing of the server.
+        if (TunnelHelper.isTunnel(config)) {
+            return NOT_TESTED
         }
         if (!config.configType.isComplexType()
             && config.configType != EConfigType.HYSTERIA2

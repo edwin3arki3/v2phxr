@@ -68,6 +68,15 @@ data class V2rayNShareItem(
         val SubChildItems: String?,
         val Filter: String?,
         val MultipleLoad: Int?,
+        // v2pher: the desktop app's SSH and DNS tunnel fields, see TunnelHelper
+        val SshPrivateKey: String? = null,
+        val SshHostKey: String? = null,
+        val TunnelKind: String? = null,
+        val TunnelDomain: String? = null,
+        val TunnelKey: String? = null,
+        val TunnelMethod: String? = null,
+        val TunnelResolvers: String? = null,
+        val TunnelResolverMode: String? = null,
     )
 
     data class V2rayNTransportExtraShareItem(
@@ -101,6 +110,8 @@ data class V2rayNShareItem(
             10 -> EConfigType.HTTP
             101 -> EConfigType.POLICYGROUP
             102 -> EConfigType.PROXYCHAIN
+            // v2pher: the desktop app's SSH
+            501 -> EConfigType.SSH
             else -> return null
         }
         val network = if (configType == EConfigType.HYSTERIA2) "hysteria" else
@@ -108,6 +119,9 @@ data class V2rayNShareItem(
                 "raw" -> "tcp"
                 else -> NetworkType.fromString(Network).type
             }
+        // v2pher: a DNS tunnel stands in front of a SOCKS or an SSH profile only
+        val tunnelKind = ProtoExtraObj?.TunnelKind
+            ?.takeIf { it.isNotBlank() && (configType == EConfigType.SOCKS || configType == EConfigType.SSH) }
         val profile = ProfileItem(
             configType = configType,
             remarks = Remarks.orEmpty(),
@@ -178,6 +192,15 @@ data class V2rayNShareItem(
             policyGroupFilter = ProtoExtraObj?.Filter,
             // NOTE: proxyChainProfileList stores remarks, not IndexId
             // proxyChainProfileList = ProtoExtraObj?.ChildItems,
+            // v2pher: an SSH server, and a DNS tunnel in front of a SOCKS or an SSH profile, as the desktop stores them
+            sshPrivateKey = if (configType == EConfigType.SSH) ProtoExtraObj?.SshPrivateKey?.takeIf { it.isNotBlank() } else null,
+            sshHostKey = if (configType == EConfigType.SSH) ProtoExtraObj?.SshHostKey?.takeIf { it.isNotBlank() } else null,
+            tunnelKind = tunnelKind,
+            tunnelDomain = if (tunnelKind != null) ProtoExtraObj?.TunnelDomain else null,
+            tunnelKey = if (tunnelKind != null) ProtoExtraObj?.TunnelKey else null,
+            tunnelMethod = if (tunnelKind != null) ProtoExtraObj?.TunnelMethod else null,
+            tunnelResolvers = if (tunnelKind != null) ProtoExtraObj?.TunnelResolvers else null,
+            tunnelResolverMode = if (tunnelKind != null) ProtoExtraObj?.TunnelResolverMode else null,
         )
         // profile.description =
         return profile

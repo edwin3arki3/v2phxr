@@ -142,6 +142,11 @@
             android:name=".ui.mobile.server.ServerProxyChainActivity"
             android:exported="false"
             android:windowSoftInputMode="stateUnchanged|adjustResize" />
+        <!-- v2pher: the editor of an SSH server, a MasterDNS tunnel or a DNSTT tunnel -->
+        <activity
+            android:name=".ui.mobile.server.ServerQuickActivity"
+            android:exported="false"
+            android:windowSoftInputMode="stateUnchanged|adjustResize" />
         <activity
             android:name=".ui.mobile.SettingsActivity"
             android:exported="false" />

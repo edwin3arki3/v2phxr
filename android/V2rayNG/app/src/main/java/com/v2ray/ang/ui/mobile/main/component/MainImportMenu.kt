@@ -4,6 +4,7 @@ import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import com.v2ray.ang.R
+import com.v2ray.ang.core.TunnelHelper
 import com.v2ray.ang.dto.entities.ProfileItem
 import com.v2ray.ang.enums.EConfigType
 import com.v2ray.ang.extension.isComplexType
@@ -11,7 +12,11 @@ import com.v2ray.ang.ui.mobile.compose.AppDropdownMenuItems
 import com.v2ray.ang.ui.mobile.compose.SelectListDialog
 import com.v2ray.ang.ui.mobile.main.MainAction
 
-internal enum class ImportMenuAction(@StringRes val labelRes: Int, val action: MainAction) {
+/**
+ * v2pher: [label], when set, is what the entry is called, in place of the string [labelRes] names: the kinds of
+ * server v2pher adds have no string resource of their own, and their names are the same in every language.
+ */
+internal enum class ImportMenuAction(@StringRes val labelRes: Int, val action: MainAction, val label: String? = null) {
     QRCode(R.string.menu_item_import_config_qrcode, MainAction.ImportQRcode),
     Clipboard(R.string.menu_item_import_config_clipboard, MainAction.ImportClipboard),
     LocalFile(R.string.menu_item_import_config_local, MainAction.ImportConfigLocal),
@@ -26,7 +31,10 @@ internal enum class ImportMenuAction(@StringRes val labelRes: Int, val action: M
     WireGuard(R.string.menu_item_import_config_manually_wireguard, MainAction.ImportManually(EConfigType.WIREGUARD.value)),
     Hysteria2(R.string.menu_item_import_config_manually_hysteria2, MainAction.ImportManually(EConfigType.HYSTERIA2.value)),
     Masque(R.string.menu_item_import_config_manually_masque, MainAction.ImportManually(EConfigType.MASQUE.value)),
-    Aether(R.string.menu_item_import_config_manually_aether, MainAction.ImportManually(EConfigType.AETHER.value))
+    Aether(R.string.menu_item_import_config_manually_aether, MainAction.ImportManually(EConfigType.AETHER.value)),
+    Ssh(R.string.menu_item_import_config_manually_socks, MainAction.ImportManually(EConfigType.SSH.value), "SSH"),
+    Dnstt(R.string.menu_item_import_config_manually_socks, MainAction.ImportManually(TunnelHelper.CREATE_DNSTT), "DNSTT tunnel"),
+    MasterDns(R.string.menu_item_import_config_manually_socks, MainAction.ImportManually(TunnelHelper.CREATE_MASTER_DNS), "MasterDNS tunnel")
 }
 
 enum class MainMoreMenuAction(@StringRes val labelRes: Int) {
@@ -65,6 +73,7 @@ internal fun serverMenuActions(
 fun ImportMenuContent(onAction: (MainAction) -> Unit) = AppDropdownMenuItems(
     items = ImportMenuAction.entries,
     labelRes = { it.labelRes },
+    label = { it.label },
     onSelected = { onAction(it.action) }
 )
 

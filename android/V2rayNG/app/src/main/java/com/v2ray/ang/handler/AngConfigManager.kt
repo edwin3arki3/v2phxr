@@ -21,6 +21,7 @@ import com.v2ray.ang.fmt.Hysteria2Fmt
 import com.v2ray.ang.fmt.MasqueFmt
 import com.v2ray.ang.fmt.ShadowsocksFmt
 import com.v2ray.ang.fmt.SocksFmt
+import com.v2ray.ang.fmt.SshFmt
 import com.v2ray.ang.fmt.TrojanFmt
 import com.v2ray.ang.fmt.V2rayNFmt
 import com.v2ray.ang.fmt.VlessFmt
@@ -56,6 +57,7 @@ object AngConfigManager {
             EConfigType.MASQUE.protocolScheme to MasqueFmt::parse,
             AppConfig.HY2 to Hysteria2Fmt::parse,
             EConfigType.AETHER.protocolScheme to AetherFmt::parse,
+            EConfigType.SSH.protocolScheme to SshFmt::parse,
         )
     }
 
@@ -173,6 +175,9 @@ object AngConfigManager {
                 EConfigType.HYSTERIA2 -> Hysteria2Fmt.toUri(config)
                 EConfigType.MASQUE -> MasqueFmt.toUri(config)
                 EConfigType.AETHER -> AetherFmt.toUri(config)
+                // v2pher: as the desktop app shares it; a DNS tunnel in front of a profile has no link of its own
+                // there, and is shared as the SOCKS or SSH server its profile is.
+                EConfigType.SSH -> SshFmt.toUri(config)
                 else -> {}
             }
         } catch (e: Exception) {

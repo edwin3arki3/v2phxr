@@ -35,13 +35,15 @@ object CoreOutboundBuilder {
             EConfigType.MASQUE -> toOutboundMasque(profileItem)
             EConfigType.HTTP -> toOutboundHttp(profileItem)
             EConfigType.AETHER -> toOutboundAether(profileItem)
+            EConfigType.SSH -> toOutboundSshHelper(profileItem)
             else -> null
         }
 
         outbound ?: return null
         // PattNG: an Aether profile's outbound only reaches its core on the loopback address; its dialMode and
         // tcpUserTimeout are those of the exit-node its traffic leaves Xray by, see toOutboundAetherExit.
-        if (profileItem.configType != EConfigType.AETHER) {
+        // v2pher: an SSH profile's outbound only reaches its helper on the loopback address as well.
+        if (profileItem.configType != EConfigType.AETHER && profileItem.configType != EConfigType.SSH) {
             applyDialMode(outbound, profileItem)
             applyTcpUserTimeout(outbound, TcpUserTimeoutRule.valueOf(profileItem))
         }
@@ -340,6 +342,23 @@ object CoreOutboundBuilder {
         outboundBean?.settings?.let { settings ->
             settings.address = AppConfig.LOOPBACK
             settings.port = AetherCore.of(profileItem).port
+        }
+
+        return outboundBean
+    }
+
+    /**
+     * v2pher: Xray does not speak SSH. An SSH profile, alone or behind a DNS tunnel, is reached through the SSH helper,
+     * which opens a SOCKS port on the loopback address, see [TunnelHelper.socksPortOf]: the outbound dials that port,
+     * with no user name, which is the SSH server's. A DNS tunnel that leads to a SOCKS proxy needs none of this: its
+     * profile is a SOCKS server at the tunnel's local port already, see [toOutboundSocks].
+     */
+    internal fun toOutboundSshHelper(profileItem: ProfileItem, port: Int = TunnelHelper.socksPortOf(profileItem)): OutboundBean? {
+        val outboundBean = createInitOutbound(EConfigType.SOCKS)
+
+        outboundBean?.settings?.let { settings ->
+            settings.address = AppConfig.LOOPBACK
+            settings.port = port
         }
 
         return outboundBean
