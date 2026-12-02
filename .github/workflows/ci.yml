@@ -24,7 +24,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
+  # A rebuild of one release's Mac apps is its own group, so pushes to main do not cancel it
+  group: ci-${{ inputs.tag || github.ref }}
   cancel-in-progress: true
 
 jobs:

@@ -1,0 +1,35 @@
+name: Mac rebuild
+
+# Builds the macOS apps of one release again and attaches them to it, for when those builds were cancelled.
+# To use it: put the release's tag (for example v1.7.1) in .github/mac-rebuild.txt and push. It starts the CI
+# workflow for that tag, whose macOS jobs build the apps and attach them to the release.
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - '.github/mac-rebuild.txt'
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  start:
+    name: Start the macOS builds
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v7
+
+    - name: Start CI for the tag in the file
+      run: |
+        set -euo pipefail
+        tag="$(tr -d '[:space:]' < .github/mac-rebuild.txt)"
+        case "$tag" in
+          v[0-9]*.[0-9]*.[0-9]*) ;;
+          *) echo "Not a release tag: '$tag'" >&2; exit 1 ;;
+        esac
+        gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref main -f tag="$tag"
+        echo "Started the macOS builds of $tag"
