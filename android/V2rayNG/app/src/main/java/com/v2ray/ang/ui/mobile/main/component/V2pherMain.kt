@@ -69,15 +69,50 @@ import com.v2ray.ang.ui.mobile.compose.V2pherFlags
 import com.v2ray.ang.ui.mobile.main.MainAction
 import com.v2ray.ang.ui.mobile.main.MainStatus
 import com.v2ray.ang.vm.MainViewModel
+import com.v2ray.ang.vm.PerAppProxyViewModel
+import com.v2ray.ang.ui.mobile.PerAppProxyScreen
+import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.delay
 import java.util.Locale
 
-/** v2pher: the four places of the app, along the bottom of the screen. */
+/** v2pher: the places of the app, along the bottom of the screen; the same five the desktop app has along its top. */
 enum class V2pherTab(val label: String, val icon: Int) {
     Home("Home", R.drawable.ic_v2pher_home),
     Servers("Servers", R.drawable.ic_v2pher_servers),
+    Excluded("Excluded", R.drawable.ic_per_apps_24dp),
     Routing("Routing", R.drawable.ic_routing_24dp),
     Logs("Logs", R.drawable.ic_logcat_24dp),
+}
+
+/** v2pher: the Excluded apps page as one of the places; what PerAppProxyActivity gives it, given here. */
+@Composable
+private fun ExcludedPlace(onBack: () -> Unit) {
+    val viewModel: PerAppProxyViewModel = viewModel()
+    LaunchedEffect(Unit) { viewModel.loadApps() }
+    val apps by viewModel.displayedApps.collectAsStateWithLifecycle()
+    val isLoading by viewModel.isLoading.collectAsStateWithLifecycle()
+    val blacklist by viewModel.blacklist.collectAsStateWithLifecycle()
+    val perAppProxyEnabled by viewModel.perAppProxyEnabled.collectAsStateWithLifecycle()
+    val bypassApps by viewModel.bypassApps.collectAsStateWithLifecycle()
+    val searchQuery by viewModel.searchQuery.collectAsStateWithLifecycle()
+    PerAppProxyScreen(
+        apps = apps,
+        isLoading = isLoading,
+        blacklist = blacklist,
+        perAppProxyEnabled = perAppProxyEnabled,
+        bypassApps = bypassApps,
+        searchQuery = searchQuery,
+        onBackClick = onBack,
+        onPerAppProxyChanged = { viewModel.setPerAppProxyEnabled(it) },
+        onBypassAppsChanged = { viewModel.setBypassAppsEnabled(it) },
+        onToggleApp = { viewModel.toggle(it) },
+        onSearch = { viewModel.filterApps(it) },
+        onSelectAll = { viewModel.selectAll() },
+        onInvertSelection = { viewModel.invertSelection() },
+        onSelectProxyAuto = { viewModel.selectProxyAppAuto() },
+        onImportProxyApp = { viewModel.importProxyApp() },
+        onExportProxyApp = { viewModel.exportProxyApp() },
+    )
 }
 
 /**
@@ -112,6 +147,7 @@ fun V2pherMainScreen(
             when (tab) {
                 V2pherTab.Home -> HomeTab(mainViewModel, onAction, onNavigate, onSignOut) { tabIndex = V2pherTab.Servers.ordinal }
                 V2pherTab.Servers -> MainScreen(mainViewModel, onAction, onNavigate, showConnectBar = false)
+                V2pherTab.Excluded -> ExcludedPlace(goHome)
                 V2pherTab.Routing -> routing(goHome)
                 V2pherTab.Logs -> logs(goHome)
             }

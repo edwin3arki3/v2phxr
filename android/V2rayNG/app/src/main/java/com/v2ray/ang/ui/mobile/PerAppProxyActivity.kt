@@ -153,7 +153,7 @@ fun PerAppProxyScreen(
         bypassApps -> "Exclusions are off, so every app uses the VPN. Turned on, the apps chosen here go around the VPN and use your real IP."
         perAppProxyEnabled -> "Only these apps use the VPN. Every other app goes around it and uses your real IP."
         else -> "The selection is off, so every app uses the VPN. Turned on, only the apps chosen here use the VPN."
-    }
+    } + " Every change is saved at once and applies the next time the VPN connects."
 
     Column(
         modifier = Modifier
