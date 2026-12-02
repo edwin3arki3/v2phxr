@@ -100,6 +100,24 @@ jobs:
           echo "release=false" >> "$GITHUB_OUTPUT"
         fi
 
+    # Same rule as the desktop tag build: the tag must be the version in the code.
+    - name: Check that the tag is the version in the code
+      if: steps.version.outputs.release == 'true'
+      run: |
+        set -euo pipefail
+        version="${{ steps.version.outputs.version }}"
+        coded="$(sed -n 's/^[[:space:]]*MARKETING_VERSION:[[:space:]]*"\([^"]*\)".*/\1/p' project.yml | head -1)"
+        if [ "$coded" != "$version" ]; then
+          echo "::error::The tag is ios-v$version but ios/project.yml says MARKETING_VERSION $coded. Use ios/release.sh."
+          exit 1
+        fi
+        notes="release-notes/ios-v$version.md"
+        if [ ! -f "$notes" ]; then
+          echo "::error::Missing $notes. Write the TestFlight / release notes before tagging."
+          exit 1
+        fi
+        echo "Tag ios-v$version matches project.yml; notes at $notes."
+
     - name: Build without signing
       if: steps.version.outputs.release != 'true'
       run: |

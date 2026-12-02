@@ -11,15 +11,40 @@ Nothing here is built on a Mac you own: GitHub Actions does it (`.github/workflo
 | What you do | What happens |
 |---|---|
 | Push to `main` touching `ios/` | The app is compiled without signing, as a check |
-| Push a tag `ios-v0.1.0` | Version 0.1.0 is built, signed and sent to TestFlight |
+| `./ios/release.sh` (or a tag `ios-v0.1.1`) | That version is built, signed and sent to TestFlight |
+
+## Ship a TestFlight build
+
+After the one-time Apple setup below, and once you are logged in to GitHub:
+
+```
+gh auth login          # once
+./ios/release.sh       # next patch → TestFlight
+```
+
+One command does the rest: writes notes if missing, sets the version, commits, tags
+`ios-vX.Y.Z`, pushes; CI archives, signs and uploads to TestFlight.
+
+```
+./ios/release.sh current   # ship MARKETING_VERSION as it is now
+./ios/release.sh minor     # next minor
+./ios/release.sh 0.2.0     # exact version
+./ios/release.sh --dry-run
+```
+
+On the iPhone: install **TestFlight**, sign in with a team Apple ID, wait for Apple to process the
+build (about 10–30 minutes), then install from TestFlight. Add yourself under the app's TestFlight
+**Internal Testing** group in App Store Connect the first time.
 
 ## Layout
 
-- `project.yml`: the Xcode project, made by [XcodeGen](https://github.com/yonaskolb/XcodeGen) in CI
+- `project.yml`: the Xcode project, made by [XcodeGen](https://github.com/yonaskolb/XcodeGen) in CI;
+  `MARKETING_VERSION` is the App Store version a release tag must match
+- `release.sh`: one-command ship to TestFlight (bump, tag, push)
 - `App/`: the app: Home, Servers, Routing, Logs
 - `Tunnel/`: the extension iOS runs while the VPN is on
 - `Shared/`: what both use: the files they pass each other, the share-link reader, the fragment setting
-- `release-notes/`: one file per version
+- `release-notes/`: one file per version (`ios-vX.Y.Z.md`); required before a tag build
 
 ## One-time setup (Apple side)
 

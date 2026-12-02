@@ -9,7 +9,9 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "0.1.0"
+    # Source of truth for the next / current App Store version. Tag builds refuse a
+    # mismatch: the tag ios-vX.Y.Z must equal this. Bump with ios/release.sh.
+    MARKETING_VERSION: "0.1.1"
     CURRENT_PROJECT_VERSION: "1"
     TARGETED_DEVICE_FAMILY: "1"
     # The bundle id of the app. The extension is <this>.tunnel and the App Group is group.<this>.
