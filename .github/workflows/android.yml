@@ -163,12 +163,51 @@ jobs:
         path: ${{ github.workspace }}/android/libs-pt
         key: pt-${{ runner.os }}-${{ env.GO_VERSION }}-${{ hashFiles('android/aether/pt-build.sh') }}-${{ hashFiles('android/compile-pt.sh') }}
 
+    # The SSH, DNSTT and MasterDNS server types each run through a program of their own, shipped beside
+    # the cores: v2pher's SSH helper (android/tunnel) as libv2pherssh.so, and the dnstt and MasterDnsVPN
+    # clients, built from the sources android/deps.env pins, as libdnstt-client.so and
+    # libmasterdns-client.so, with the sample settings the MasterDNS client starts from; see
+    # compile-tunnel.sh. The helper's own tests run on every build, from a
+    # copy, so that nothing Go writes changes the files the cache is keyed by.
+    - name: Test the SSH helper
+      run: |
+        cp -r android/tunnel "$RUNNER_TEMP/tunnel-test"
+        cd "$RUNNER_TEMP/tunnel-test"
+        go test -mod=mod ./...
+
+    - name: Restore cached tunnel programs
+      id: cache-tunnel-restore
+      uses: actions/cache/restore@v6
+      with:
+        path: |
+          ${{ github.workspace }}/android/libs-tunnel
+          ${{ github.workspace }}/android/tunnel-assets
+        key: tunnel-${{ runner.os }}-${{ env.NDK_HOME }}-${{ env.GO_VERSION }}-${{ env.DNSTT_COMMIT }}-${{ env.MASTERDNS_COMMIT }}-${{ hashFiles('android/compile-tunnel.sh', 'android/tunnel/**') }}
+
+    - name: Build the tunnel programs
+      if: steps.cache-tunnel-restore.outputs.cache-hit != 'true'
+      run: |
+        bash android/compile-tunnel.sh
+
+    - name: Save the tunnel programs
+      if: steps.cache-tunnel-restore.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v6
+      with:
+        path: |
+          ${{ github.workspace }}/android/libs-tunnel
+          ${{ github.workspace }}/android/tunnel-assets
+        key: tunnel-${{ runner.os }}-${{ env.NDK_HOME }}-${{ env.GO_VERSION }}-${{ env.DNSTT_COMMIT }}-${{ env.MASTERDNS_COMMIT }}-${{ hashFiles('android/compile-tunnel.sh', 'android/tunnel/**') }}
+
     - name: Stage the native libraries
       run: |
         cp -r ${{ github.workspace }}/android/libs ${{ github.workspace }}/android/V2rayNG/app
         cp -r ${{ github.workspace }}/android/libs-aether/. ${{ github.workspace }}/android/V2rayNG/app/libs/
         cp -r ${{ github.workspace }}/android/libs-psiphon/. ${{ github.workspace }}/android/V2rayNG/app/libs/
         cp -r ${{ github.workspace }}/android/libs-pt/. ${{ github.workspace }}/android/V2rayNG/app/libs/
+        cp -r ${{ github.workspace }}/android/libs-tunnel/. ${{ github.workspace }}/android/V2rayNG/app/libs/
+        # The sample settings and resolver list the MasterDNS client is shipped with, as the app's assets.
+        mkdir -p ${{ github.workspace }}/android/V2rayNG/app/src/main/assets/masterdns
+        cp -r ${{ github.workspace }}/android/tunnel-assets/masterdns/. ${{ github.workspace }}/android/V2rayNG/app/src/main/assets/masterdns/
 
     # Psiphon's client starts with the newest server list the build could fetch, so a fresh install has
     # servers before it can reach the list on its own; see fetch-psiphon-servers.sh.
@@ -262,7 +301,8 @@ jobs:
     - name: Check the native libraries in the APKs
       run: |
         # Looked into as ZIP files: every ABI the Aether core is built for has to carry the core, its
-        # Psiphon client and its pluggable transport, and each APK's native files are listed for the record.
+        # Psiphon client and its pluggable transport, and the SSH, DNSTT and MasterDNS programs, and each
+        # APK's native files are listed for the record.
         status=0
         for apk in ${{ github.workspace }}/android/V2rayNG/app/build/outputs/apk/*/release/*.apk; do
           entries=$(unzip -Z1 "$apk" | grep '^lib/' || true)
@@ -270,7 +310,7 @@ jobs:
           echo "$entries" | sed 's/^/  /'
           for abi in arm64-v8a armeabi-v7a x86_64; do
             echo "$entries" | grep -q "^lib/$abi/" || continue
-            for lib in libaether.so libpsiphon-tunnel-core.so liblyrebird.so; do
+            for lib in libaether.so libpsiphon-tunnel-core.so liblyrebird.so libv2pherssh.so libdnstt-client.so libmasterdns-client.so; do
               if ! echo "$entries" | grep -qx "lib/$abi/$lib"; then
                 echo "::error::$(basename "$apk") lacks lib/$abi/$lib"
                 status=1

@@ -79,3 +79,6 @@ V2rayNG/app/src/main/assets/psiphon_servers.stamp
 /libs-aether/
 /libs-psiphon/
 /libs-pt/
+/libs-tunnel/
+/tunnel-assets/
+V2rayNG/app/src/main/assets/masterdns/
