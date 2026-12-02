@@ -30,10 +30,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.ScaffoldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -69,7 +66,6 @@ import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
 import com.v2ray.ang.enums.PermissionType
 import com.v2ray.ang.ui.mobile.base.HelperBaseComponentActivity
-import com.v2ray.ang.ui.mobile.compose.AppTopBar
 import com.v2ray.ang.util.LogUtil
 import com.v2ray.ang.vm.ScannerViewModel
 import kotlinx.coroutines.launch
@@ -77,6 +73,19 @@ import java.nio.ByteBuffer
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 import android.util.Size as TargetSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+import com.v2ray.ang.ui.mobile.compose.V2pher
+import com.v2ray.ang.ui.mobile.compose.V2pherEyebrow
+import com.v2ray.ang.ui.mobile.compose.V2pherOutlineButton
+import com.v2ray.ang.ui.mobile.compose.V2pherPageHeader
+import com.v2ray.ang.ui.mobile.compose.V2pherPrimaryButton
+import com.v2ray.ang.ui.mobile.compose.V2pherRowDivider
 
 private val qrReader = MultiFormatReader()
 
@@ -158,69 +167,68 @@ fun ScannerScreen(
     var hasTorch by remember { mutableStateOf(false) }
     var torchEnabled by rememberSaveable { mutableStateOf(false) }
 
-    Scaffold(
-        contentWindowInsets = ScaffoldDefaults.contentWindowInsets,
-        topBar = {
-            AppTopBar(
-                title = stringResource(R.string.menu_item_import_config_qrcode),
-                onBackClick = onBackClick,
-                actions = {
-                    IconButton(
-                        onClick = {
-                            if (isScanning) {
-                                if (torchEnabled) {
-                                    torchEnabled = false
-                                    cameraControl?.enableTorch(false)
-                                }
-                                onStopScan()
-                            } else {
-                                onStartScan()
-                            }
-                        }
-                    ) {
-                        Icon(
-                            painterResource(
-                                if (isScanning) R.drawable.ic_stop_24dp
-                                else R.drawable.ic_scan_24dp
-                            ),
-                            contentDescription = stringResource(
-                                if (isScanning) R.string.acc_stop_scanner else R.string.acc_start_scanner
-                            )
-                        )
+    // v2pher: the page named in big letters with its actions as buttons, as the other pages have them, over the camera.
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(V2pher.Ground)
+            .statusBarsPadding()
+            .navigationBarsPadding()
+    ) {
+        V2pherPageHeader(
+            eyebrow = "QR CODE",
+            title = "Scan",
+            lead = stringResource(R.string.summary_scan_qrcode),
+            onBack = onBackClick,
+        ) {
+            val scanLabel = stringResource(if (isScanning) R.string.acc_stop_scanner else R.string.acc_start_scanner)
+            val scanClick = {
+                if (isScanning) {
+                    if (torchEnabled) {
+                        torchEnabled = false
+                        cameraControl?.enableTorch(false)
                     }
-                    if (isScanning && hasTorch) {
-                        IconButton(
-                            onClick = {
-                                torchEnabled = !torchEnabled
-                                cameraControl?.enableTorch(torchEnabled)
-                            }
-                        ) {
-                            Icon(
-                                painterResource(
-                                    if (torchEnabled) R.drawable.ic_flash_on_24dp
-                                    else R.drawable.ic_flash_off_24dp
-                                ),
-                                contentDescription = stringResource(
-                                    if (torchEnabled) R.string.acc_turn_torch_off
-                                    else R.string.acc_turn_torch_on
-                                )
-                            )
-                        }
-                    }
-                    IconButton(onClick = onSelectPhoto) {
-                        Icon(
-                            painterResource(R.drawable.ic_image_24dp),
-                            contentDescription = stringResource(R.string.acc_select_image)
-                        )
-                    }
+                    onStopScan()
+                } else {
+                    onStartScan()
                 }
+            }
+            if (isScanning) {
+                V2pherOutlineButton(
+                    text = "Stop",
+                    onClick = scanClick,
+                    modifier = Modifier.semantics { contentDescription = scanLabel }
+                )
+            } else {
+                V2pherPrimaryButton(
+                    text = "Start the camera",
+                    onClick = scanClick,
+                    modifier = Modifier.semantics { contentDescription = scanLabel }
+                )
+            }
+            if (isScanning && hasTorch) {
+                val torchLabel = stringResource(if (torchEnabled) R.string.acc_turn_torch_off else R.string.acc_turn_torch_on)
+                V2pherOutlineButton(
+                    text = if (torchEnabled) "Light off" else "Light on",
+                    onClick = {
+                        torchEnabled = !torchEnabled
+                        cameraControl?.enableTorch(torchEnabled)
+                    },
+                    modifier = Modifier.semantics { contentDescription = torchLabel }
+                )
+            }
+            val photoLabel = stringResource(R.string.acc_select_image)
+            V2pherOutlineButton(
+                text = "From a photo",
+                onClick = onSelectPhoto,
+                modifier = Modifier.semantics { contentDescription = photoLabel }
             )
         }
-    ) { innerPadding ->
+        V2pherRowDivider()
         Box(
             modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
+                .weight(1f)
+                .fillMaxWidth()
         ) {
             when (uiState) {
                 ScannerUiState.IDLE -> ScannerIdlePlaceholder(onStartClick = onStartScan)
@@ -247,7 +255,7 @@ private fun ScannerIdlePlaceholder(onStartClick: () -> Unit) {
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.surface)
+            .background(V2pher.Ground)
             .pointerInput(Unit) { detectTapGestures { onStartClick() } },
         contentAlignment = Alignment.Center
     ) {
@@ -255,21 +263,19 @@ private fun ScannerIdlePlaceholder(onStartClick: () -> Unit) {
             Icon(
                 painter = painterResource(R.drawable.ic_scan_24dp),
                 contentDescription = stringResource(R.string.acc_start_scanner),
-                modifier = Modifier.size(80.dp),
-                tint = MaterialTheme.colorScheme.primary
+                modifier = Modifier.size(64.dp),
+                tint = V2pher.Dim
             )
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(16.dp))
             Text(
                 text = stringResource(R.string.menu_item_scan_qrcode),
-                style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.onSurface
+                color = V2pher.Text,
+                fontFamily = V2pher.Sans,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 18.sp
             )
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                text = stringResource(R.string.summary_scan_qrcode),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            Spacer(modifier = Modifier.height(6.dp))
+            V2pherEyebrow(text = "TAP TO START")
         }
     }
 }
@@ -279,7 +285,7 @@ fun ScannerOverlay() {
     val scanBoxSize = 250.dp
     val cornerLength = 24.dp
     val cornerWidth = 3.dp
-    val cornerColor = Color(0xFF4CAF50)
+    val cornerColor = V2pher.Green
 
     Box(modifier = Modifier.fillMaxSize()) {
         Canvas(modifier = Modifier.fillMaxSize()) {
@@ -325,8 +331,9 @@ fun ScannerOverlay() {
         }
         Text(
             text = stringResource(R.string.menu_item_scan_qrcode),
-            color = Color.White,
-            style = MaterialTheme.typography.bodyMedium,
+            color = V2pher.Text,
+            fontFamily = V2pher.Sans,
+            fontSize = 14.sp,
             modifier = Modifier
                 .align(Alignment.Center)
                 .offset(y = scanBoxSize / 2 + 24.dp)

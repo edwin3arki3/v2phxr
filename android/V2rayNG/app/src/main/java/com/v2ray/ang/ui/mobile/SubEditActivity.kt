@@ -2,23 +2,11 @@ package com.v2ray.ang.ui.mobile
 
 import android.text.TextUtils
 import androidx.activity.viewModels
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.consumeWindowInsets
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -27,9 +15,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -41,18 +27,25 @@ import com.v2ray.ang.dto.entities.SubscriptionItem
 import com.v2ray.ang.extension.toLongEx
 import com.v2ray.ang.extension.toast
 import com.v2ray.ang.ui.mobile.base.BaseComponentActivity
-import com.v2ray.ang.ui.mobile.base.EditorLoading
 import com.v2ray.ang.ui.mobile.base.EditorOutcomeEffect
-import com.v2ray.ang.ui.mobile.compose.AppTopBar
 import com.v2ray.ang.ui.mobile.compose.DeleteConfirmDialog
 import com.v2ray.ang.ui.mobile.compose.FormTextField
-import com.v2ray.ang.ui.mobile.compose.NavigationBarsSpacer
 import com.v2ray.ang.ui.mobile.compose.ServerSelectListDialog
-import com.v2ray.ang.ui.mobile.compose.SettingsSwitchItem
-import com.v2ray.ang.ui.mobile.compose.verticalScrollbar
 import com.v2ray.ang.util.Utils
 import com.v2ray.ang.vm.SubEditRepository
 import com.v2ray.ang.vm.SubEditViewModel
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import com.v2ray.ang.ui.mobile.compose.V2pherEditorPage
+import com.v2ray.ang.ui.mobile.compose.V2pherFormHint
+import com.v2ray.ang.ui.mobile.compose.V2pherFormLabel
+import com.v2ray.ang.ui.mobile.compose.V2pherFormSection
+import com.v2ray.ang.ui.mobile.compose.V2pherFormSwitchRow
+import com.v2ray.ang.ui.mobile.compose.V2pherPageMargin
+import com.v2ray.ang.ui.mobile.compose.V2pherSelectField
+import com.v2ray.ang.ui.mobile.compose.V2pherTextAction
 
 class SubEditActivity : BaseComponentActivity() {
     private val editSubId by lazy { intent.getStringExtra("subId").orEmpty() }
@@ -76,7 +69,12 @@ class SubEditActivity : BaseComponentActivity() {
         // main thread; until they are, the screen waits.
         val subscription = opened
         if (subscription == null) {
-            EditorLoading(stringResource(R.string.title_sub_setting)) { finish() }
+            V2pherEditorPage(
+                eyebrow = "Subscription",
+                title = if (editSubId.isEmpty()) "New subscription" else "Edit subscription",
+                onBack = { finish() },
+                isLoading = true
+            ) {}
             return
         }
         SubEditScreen(
@@ -197,53 +195,34 @@ fun SubEditScreen(
         }
     }
 
-    Scaffold(
-        contentWindowInsets = WindowInsets(0),
-        topBar = {
-            AppTopBar(
-                title = stringResource(R.string.title_sub_setting),
-                onBackClick = onBackClick,
-                actions = {
-                    if (editSubId.isNotEmpty()) {
-                        IconButton(onClick = {
-                            if (confirmRemove) showDeleteConfirm = true else onDelete()
-                        }) {
-                            Icon(painterResource(R.drawable.ic_delete_24dp), contentDescription = stringResource(R.string.acc_delete))
-                        }
-                    }
-                    IconButton(onClick = {
-                        val remarksErr = remarks.isBlank()
-                        val urlErr = url.isNotEmpty() && (
-                                !Utils.isValidUrl(url) || (!Utils.isValidSubUrl(url) && !allowInsecureUrl)
-                                )
-                        val intervalErr = autoUpdate && updateInterval.toLongEx() < AppConfig.SUBSCRIPTION_MIN_INTERVAL_MINUTES
+    // v2pher: the page as the desktop app's editors are drawn: the header, the form, and under it Delete, Cancel and Save.
+    V2pherEditorPage(
+        eyebrow = "Subscription",
+        title = if (editSubId.isEmpty()) "New subscription" else "Edit subscription",
+        onBack = onBackClick,
+        lead = "A subscription is a web address that hands out servers, and is read again to keep them up to date.",
+        onSave = {
+            val remarksErr = remarks.isBlank()
+            val urlErr = url.isNotEmpty() && (
+                    !Utils.isValidUrl(url) || (!Utils.isValidSubUrl(url) && !allowInsecureUrl)
+                    )
+            val intervalErr = autoUpdate && updateInterval.toLongEx() < AppConfig.SUBSCRIPTION_MIN_INTERVAL_MINUTES
 
-                        isRemarksError = remarksErr
-                        isUrlError = urlErr
-                        isUpdateIntervalError = intervalErr
+            isRemarksError = remarksErr
+            isUrlError = urlErr
+            isUpdateIntervalError = intervalErr
 
-                        val hasError = remarksErr || urlErr || intervalErr
-                        if (!hasError) {
-                            edits()?.let(onSave)
-                        }
-                    }) {
-                        Icon(painterResource(R.drawable.ic_fab_check), contentDescription = stringResource(R.string.acc_save))
-                    }
-                }
-            )
-        }
-    ) { innerPadding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .consumeWindowInsets(innerPadding)
-                .imePadding()
-                .verticalScroll(scrollState)
-                .verticalScrollbar(scrollState)
-                .padding(vertical = 8.dp)
-                .padding(bottom = 36.dp)
-        ) {
+            val hasError = remarksErr || urlErr || intervalErr
+            if (!hasError) {
+                edits()?.let(onSave)
+            }
+        },
+        onDelete = if (editSubId.isNotEmpty()) {
+            { if (confirmRemove) showDeleteConfirm = true else onDelete() }
+        } else null,
+        scrollState = scrollState
+    ) {
+        Column {
             FormTextField(
                 label = stringResource(R.string.sub_setting_remarks),
                 value = remarks,
@@ -273,13 +252,14 @@ fun SubEditScreen(
                 keyboardType = KeyboardType.Number,
                 placeholder = stringResource(R.string.sub_setting_override_tip)
             )
-            SettingsSwitchItem(
+            V2pherFormSection(caption = "Updates")
+            V2pherFormSwitchRow(
                 title = stringResource(R.string.sub_setting_enable),
                 checked = enabled,
                 onCheckedChange = { enabled = it }
             )
 
-            SettingsSwitchItem(
+            V2pherFormSwitchRow(
                 title = stringResource(R.string.sub_auto_update),
                 checked = autoUpdate,
                 onCheckedChange = { autoUpdate = it }
@@ -294,11 +274,12 @@ fun SubEditScreen(
                 supportingText = if (isUpdateIntervalError) stringResource(R.string.toast_invalid_update_interval) else null
             )
 
-            SettingsSwitchItem(
+            V2pherFormSwitchRow(
                 title = stringResource(R.string.sub_allow_insecure_url),
                 checked = allowInsecureUrl,
                 onCheckedChange = { allowInsecureUrl = it }
             )
+            V2pherFormSection(caption = "Chained servers")
             ProfileSelectDialogField(
                 label = stringResource(R.string.sub_setting_pre_profile),
                 placeholder = stringResource(R.string.sub_setting_pre_profile_tip),
@@ -315,7 +296,6 @@ fun SubEditScreen(
                 onClear = { nextProfile = "" },
                 supportingText = stringResource(R.string.sub_setting_exit_proxy_tip)
             )
-            NavigationBarsSpacer()
         }
     }
 
@@ -362,35 +342,31 @@ private fun ProfileSelectDialogField(
     onClear: () -> Unit,
     supportingText: String
 ) {
-    Row(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically
+            .padding(horizontal = V2pherPageMargin, vertical = 6.dp)
     ) {
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .clickable(role = Role.Button, onClick = onClick),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            Text(label, style = MaterialTheme.typography.labelMedium)
-            Text(
-                text = value.ifEmpty { placeholder },
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.primary
+        V2pherFormLabel(text = label)
+        Spacer(Modifier.height(6.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            V2pherSelectField(
+                value = value.ifEmpty { placeholder },
+                onClick = onClick,
+                modifier = Modifier
+                    .weight(1f)
+                    .semantics { contentDescription = label }
             )
-            Text(
-                text = supportingText,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            if (value.isNotEmpty()) {
+                val clearLabel = "${stringResource(R.string.logcat_clear)}, $label"
+                V2pherTextAction(
+                    text = stringResource(R.string.logcat_clear),
+                    onClick = onClear,
+                    modifier = Modifier.semantics { contentDescription = clearLabel }
+                )
+            }
         }
-        IconButton(onClick = onClear) {
-            Icon(
-                painterResource(R.drawable.ic_delete_24dp),
-                contentDescription = "${stringResource(R.string.logcat_clear)}, $label"
-            )
-        }
+        Spacer(Modifier.height(6.dp))
+        V2pherFormHint(text = supportingText)
     }
 }

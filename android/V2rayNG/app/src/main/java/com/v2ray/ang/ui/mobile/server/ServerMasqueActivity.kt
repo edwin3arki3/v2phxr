@@ -11,8 +11,8 @@ import com.v2ray.ang.dto.entities.ProfileItem
 import com.v2ray.ang.enums.EConfigType
 import com.v2ray.ang.extension.toast
 import com.v2ray.ang.ui.mobile.compose.FormTextField
-import com.v2ray.ang.ui.mobile.compose.PreferenceGroupHeader
 import com.v2ray.ang.util.JsonUtil
+import com.v2ray.ang.ui.mobile.compose.V2pherFormSection
 
 class ServerMasqueActivity : BaseServerActivity() {
 
@@ -44,7 +44,7 @@ class ServerMasqueActivity : BaseServerActivity() {
             // PattNG: over HTTP/2 alone, which runs over TCP
             CommonTcpUserTimeoutField(uiState)
             CommonTargetStrategyField(uiState)
-            PreferenceGroupHeader(title = stringResource(R.string.server_lab_stream_security))
+            V2pherFormSection(caption = stringResource(R.string.server_lab_stream_security))
             CommonStreamSecurityFields(
                 state = uiState,
                 options = options.copy(
@@ -115,8 +115,8 @@ class ServerMasqueActivity : BaseServerActivity() {
                 AppConfig.MASQUE_LOCAL_REMOTE_DNS
             )
         )
-        PreferenceGroupHeader(
-            title = stringResource(
+        V2pherFormSection(
+            caption = stringResource(
                 R.string.server_lab_masque_warp_settings
             )
         )

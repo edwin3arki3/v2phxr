@@ -4,11 +4,9 @@ import android.content.Intent
 import android.os.Bundle
 import androidx.activity.viewModels
 import androidx.annotation.StringRes
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -17,15 +15,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -34,8 +24,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.scale
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -46,14 +34,11 @@ import com.v2ray.ang.R
 import com.v2ray.ang.extension.toTrafficString
 import com.v2ray.ang.extension.toastError
 import com.v2ray.ang.ui.mobile.base.BaseComponentActivity
-import com.v2ray.ang.ui.mobile.compose.AppTopBar
 import com.v2ray.ang.ui.mobile.compose.DeleteConfirmDialog
-import com.v2ray.ang.ui.mobile.compose.ItemDivider
 import com.v2ray.ang.ui.mobile.compose.NavigationBarsBottomPadding
 import com.v2ray.ang.ui.mobile.compose.QRCodeDialog
 import com.v2ray.ang.ui.mobile.compose.ReorderableListItem
 import com.v2ray.ang.ui.mobile.compose.SelectListDialog
-import com.v2ray.ang.ui.mobile.compose.SettingsSwitchItem
 import com.v2ray.ang.ui.mobile.compose.SubscriptionUpdateDialog
 import com.v2ray.ang.ui.mobile.compose.verticalScrollbar
 import com.v2ray.ang.util.Utils
@@ -61,6 +46,24 @@ import com.v2ray.ang.vm.SubscriptionsViewModel
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 import com.v2ray.ang.vm.SubEditRepository
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+import com.v2ray.ang.handler.BuiltinFeed
+import com.v2ray.ang.ui.mobile.compose.V2pher
+import com.v2ray.ang.ui.mobile.compose.V2pherEyebrow
+import com.v2ray.ang.ui.mobile.compose.V2pherOutlineButton
+import com.v2ray.ang.ui.mobile.compose.V2pherPageHeader
+import com.v2ray.ang.ui.mobile.compose.V2pherPageMargin
+import com.v2ray.ang.ui.mobile.compose.V2pherPrimaryButton
+import com.v2ray.ang.ui.mobile.compose.V2pherRowDivider
+import com.v2ray.ang.ui.mobile.compose.V2pherSwitch
+import com.v2ray.ang.ui.mobile.compose.V2pherTag
+import com.v2ray.ang.ui.mobile.compose.V2pherTextAction
 
 private enum class SubscriptionShareAction(@StringRes val labelRes: Int) {
     QRCode(R.string.share_subscription_qrcode),
@@ -160,35 +163,72 @@ fun SubSettingScreen(
         viewModel.move(from.key as? String ?: return@rememberReorderableLazyListState, to.key as? String ?: return@rememberReorderableLazyListState)
     }
 
-    Scaffold(
-        contentWindowInsets = WindowInsets(0),
-        topBar = {
-            AppTopBar(
-                title = stringResource(R.string.title_sub_setting),
-                onBackClick = onBackClick,
-                isLoading = isLoading,
-                actions = {
-                    IconButton(onClick = onAddClick) {
-                        Icon(painterResource(R.drawable.ic_add_24dp), contentDescription = stringResource(R.string.acc_add_subscription))
-                    }
-                    IconButton(onClick = {
-                        pendingUpdateSubId = null
-                        showUpdateDialog = true
-                    }) {
-                        Icon(painterResource(R.drawable.ic_restore_24dp), contentDescription = stringResource(R.string.acc_update_subscriptions))
-                    }
-                }
-            )
-        }
-    ) { innerPadding ->
+    // v2pher: the Subscriptions page, drawn as the desktop app draws its lists: the page named in big letters, its
+    // actions as buttons, and the subscriptions as rows parted by lines.
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(V2pher.Ground)
+            .statusBarsPadding()
+    ) {
         LazyColumn(
             state = lazyListState,
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
                 .verticalScrollbar(lazyListState),
             contentPadding = NavigationBarsBottomPadding()
         ) {
+            item(key = "page_header") {
+                Column {
+                    V2pherPageHeader(
+                        eyebrow = when (subscriptions.size) {
+                            0 -> "NO SUBSCRIPTIONS"
+                            1 -> "1 SUBSCRIPTION"
+                            else -> "${subscriptions.size} SUBSCRIPTIONS"
+                        },
+                        title = stringResource(R.string.title_sub_setting),
+                        lead = "A subscription is a web address that hands out servers. v2pher reads it again to keep them up to date.",
+                        onBack = onBackClick,
+                    ) {
+                        val addLabel = stringResource(R.string.acc_add_subscription)
+                        val updateLabel = stringResource(R.string.acc_update_subscriptions)
+                        V2pherPrimaryButton(
+                            text = "New subscription",
+                            onClick = onAddClick,
+                            modifier = Modifier.semantics { contentDescription = addLabel }
+                        )
+                        V2pherOutlineButton(
+                            text = "Update all",
+                            onClick = {
+                                pendingUpdateSubId = null
+                                showUpdateDialog = true
+                            },
+                            modifier = Modifier.semantics { contentDescription = updateLabel }
+                        )
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = V2pherPageMargin, end = V2pherPageMargin, top = 8.dp, bottom = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        V2pherEyebrow(text = "SUBSCRIPTIONS", modifier = Modifier.weight(1f))
+                        V2pherEyebrow(text = "HOLD TO MOVE")
+                    }
+                    if (isLoading) {
+                        LinearProgressIndicator(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(1.dp),
+                            color = V2pher.Green,
+                            trackColor = V2pher.Edge
+                        )
+                    } else {
+                        V2pherRowDivider()
+                    }
+                }
+            }
+
             itemsIndexed(
                 items = subscriptions,
                 key = { _, item -> item.guid }
@@ -198,126 +238,35 @@ fun SubSettingScreen(
                         scope = this,
                         isDragging = isDragging
                     ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 8.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 14.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = subCache.subscription.remarks,
-                                        style = MaterialTheme.typography.bodyLarge,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    if (subCache.subscription.url.isNotEmpty()) {
-                                        Spacer(modifier = Modifier.height(2.dp))
-                                        Text(
-                                            text = subCache.subscription.url,
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
-                                }
-
-                                Column(
-                                    horizontalAlignment = Alignment.End,
-                                    modifier = Modifier.padding(start = 8.dp)
-                                ) {
-                                    Row {
-                                        if (subCache.subscription.url.isNotEmpty()) {
-                                            IconButton(onClick = {
-                                                pendingUpdateSubId = subCache.guid
-                                                showUpdateDialog = true
-                                            }) {
-                                                Icon(
-                                                    painter = painterResource(R.drawable.ic_refresh_24dp),
-                                                    contentDescription = stringResource(R.string.title_sub_update)
-                                                )
-                                            }
-                                            IconButton(onClick = {
-                                                shareTarget = Pair(subCache.guid, subCache.subscription.url)
-                                            }) {
-                                                Icon(
-                                                    painter = painterResource(R.drawable.ic_share_24dp),
-                                                    contentDescription = stringResource(R.string.acc_share_subscription)
-                                                )
-                                            }
-                                        }
-                                        IconButton(onClick = { onEditSub(subCache.guid) }) {
-                                            Icon(
-                                                painter = painterResource(R.drawable.ic_edit_24dp),
-                                                contentDescription = stringResource(R.string.acc_edit)
-                                            )
-                                        }
-                                        IconButton(onClick = {
-                                            if (confirmRemove) removeTarget = SubscriptionDeleteTarget(subCache.guid, subCache.subscription.remarks)
-                                            else onRemoveSub(subCache.guid)
-                                        }) {
-                                            Icon(
-                                                painter = painterResource(R.drawable.ic_delete_24dp),
-                                                contentDescription = stringResource(R.string.acc_delete)
-                                            )
-                                        }
-                                    }
-                                    Spacer(modifier = Modifier.height(4.dp))
-                                    Switch(
-                                        checked = subCache.subscription.enabled,
-                                        onCheckedChange = { checked -> viewModel.setEnabled(subCache.guid, checked) },
-                                        modifier = Modifier.scale(0.7f),
-                                        colors = SwitchDefaults.colors(
-                                            checkedThumbColor = MaterialTheme.colorScheme.onSecondary,
-                                            checkedTrackColor = MaterialTheme.colorScheme.secondary
-                                        )
-                                    )
-                                }
-                            }
-
-                            Spacer(modifier = Modifier.height(6.dp))
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 14.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                val usageInfo = subCache.subscription.usageInfo
-                                if (usageInfo != null) {
-                                    val totalText = if (usageInfo.total > 0L) {
-                                        usageInfo.total.toTrafficString()
-                                    } else {
-                                        stringResource(R.string.sub_info_unlimited)
-                                    }
-                                    Text(
-                                        text = stringResource(R.string.sub_info_traffic, usageInfo.used.toTrafficString(), totalText),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.weight(1f, fill = false)
-                                    )
-                                    Spacer(modifier = Modifier.width(8.dp))
+                        SubscriptionRow(
+                            name = subCache.subscription.remarks,
+                            url = subCache.subscription.url,
+                            enabled = subCache.subscription.enabled,
+                            // The app's own feed comes with the account: it is not edited, removed or switched off here.
+                            builtin = subCache.guid == BuiltinFeed.SUB_ID,
+                            usage = subCache.subscription.usageInfo?.let { usageInfo ->
+                                val totalText = if (usageInfo.total > 0L) {
+                                    usageInfo.total.toTrafficString()
                                 } else {
-                                    Spacer(modifier = Modifier.weight(1f))
+                                    stringResource(R.string.sub_info_unlimited)
                                 }
-                                Text(
-                                    text = Utils.formatTimestamp(subCache.subscription.lastUpdated),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1
-                                )
-                            }
-                        }
+                                stringResource(R.string.sub_info_traffic, usageInfo.used.toTrafficString(), totalText)
+                            },
+                            updated = Utils.formatTimestamp(subCache.subscription.lastUpdated),
+                            onUpdate = {
+                                pendingUpdateSubId = subCache.guid
+                                showUpdateDialog = true
+                            },
+                            onShare = { shareTarget = Pair(subCache.guid, subCache.subscription.url) },
+                            onEdit = { onEditSub(subCache.guid) },
+                            onRemove = {
+                                if (confirmRemove) removeTarget = SubscriptionDeleteTarget(subCache.guid, subCache.subscription.remarks)
+                                else onRemoveSub(subCache.guid)
+                            },
+                            onEnabledChange = { checked -> viewModel.setEnabled(subCache.guid, checked) }
+                        )
                     }
-                    ItemDivider()
+                    V2pherRowDivider()
                 }
             }
         }
@@ -367,5 +316,117 @@ fun SubSettingScreen(
             storedSubscriptions = viewModel::storedSubscriptions,
             onDismiss = { showUpdateDialog = false }
         )
+    }
+}
+
+/**
+ * One subscription: its name, its address, what it has used and when it was last read, its switch, and its actions as
+ * words. The app's own feed, [builtin], shows none of those but a tag that says where it comes from.
+ */
+@Composable
+private fun SubscriptionRow(
+    name: String,
+    url: String,
+    enabled: Boolean,
+    builtin: Boolean,
+    usage: String?,
+    updated: String,
+    onUpdate: () -> Unit,
+    onShare: () -> Unit,
+    onEdit: () -> Unit,
+    onRemove: () -> Unit,
+    onEnabledChange: (Boolean) -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 12.dp, bottom = if (builtin) 14.dp else 4.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = V2pherPageMargin, end = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = name,
+                    color = if (enabled || builtin) V2pher.Text else V2pher.Dim,
+                    fontFamily = V2pher.Sans,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 15.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (url.isNotEmpty() && !builtin) {
+                    Spacer(modifier = Modifier.height(3.dp))
+                    Text(
+                        text = url,
+                        color = V2pher.Dim,
+                        fontFamily = V2pher.Mono,
+                        fontSize = 12.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Spacer(modifier = Modifier.height(4.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (usage != null) {
+                        Text(
+                            text = usage,
+                            color = V2pher.Dim,
+                            fontFamily = V2pher.Mono,
+                            fontSize = 12.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false)
+                        )
+                        Spacer(modifier = Modifier.width(10.dp))
+                    }
+                    Text(
+                        text = updated,
+                        color = V2pher.Dim,
+                        fontFamily = V2pher.Mono,
+                        fontSize = 12.sp,
+                        maxLines = 1
+                    )
+                }
+                if (builtin) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    V2pherTag(text = "FROM YOUR ACCOUNT", color = V2pher.Green)
+                }
+            }
+            if (builtin) {
+                Spacer(modifier = Modifier.width(10.dp))
+            } else {
+                Spacer(modifier = Modifier.width(8.dp))
+                V2pherSwitch(checked = enabled, onCheckedChange = onEnabledChange)
+            }
+        }
+        if (!builtin) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = V2pherPageMargin - 10.dp, end = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (url.isNotEmpty()) {
+                    val updateLabel = stringResource(R.string.title_sub_update)
+                    val shareLabel = stringResource(R.string.acc_share_subscription)
+                    V2pherTextAction(
+                        text = "Update",
+                        onClick = onUpdate,
+                        modifier = Modifier.semantics { contentDescription = updateLabel }
+                    )
+                    V2pherTextAction(
+                        text = "Share",
+                        onClick = onShare,
+                        modifier = Modifier.semantics { contentDescription = shareLabel }
+                    )
+                }
+                V2pherTextAction(text = stringResource(R.string.acc_edit), onClick = onEdit)
+                V2pherTextAction(text = "Remove", onClick = onRemove, color = V2pher.Red)
+            }
+        }
     }
 }

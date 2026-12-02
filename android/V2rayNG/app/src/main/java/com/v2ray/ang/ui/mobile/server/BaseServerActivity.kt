@@ -6,26 +6,14 @@ import androidx.activity.viewModels
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.consumeWindowInsets
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
@@ -40,17 +28,17 @@ import com.v2ray.ang.dto.entities.ProfileItem
 import com.v2ray.ang.enums.EConfigType
 import com.v2ray.ang.enums.NetworkType
 import com.v2ray.ang.ui.mobile.base.BaseComponentActivity
-import com.v2ray.ang.ui.mobile.base.EditorLoading
 import com.v2ray.ang.ui.mobile.base.EditorOutcomeEffect
-import com.v2ray.ang.ui.mobile.compose.AppTopBar
 import com.v2ray.ang.ui.mobile.compose.DeleteConfirmDialog
 import com.v2ray.ang.ui.mobile.compose.FormDropdownField
 import com.v2ray.ang.ui.mobile.compose.FormTextField
 import com.v2ray.ang.ui.mobile.compose.LocalEditorFocus
-import com.v2ray.ang.ui.mobile.compose.NavigationBarsSpacer
-import com.v2ray.ang.ui.mobile.compose.SettingsSwitchItem
+import com.v2ray.ang.ui.mobile.compose.V2pherEditorPage
+import com.v2ray.ang.ui.mobile.compose.V2pherFormSection
+import com.v2ray.ang.ui.mobile.compose.V2pherFormSwitchRow
+import com.v2ray.ang.ui.mobile.compose.V2pherOutlineButton
+import com.v2ray.ang.ui.mobile.compose.V2pherPageMargin
 import com.v2ray.ang.ui.mobile.compose.rememberEditorFocus
-import com.v2ray.ang.ui.mobile.compose.verticalScrollbar
 import com.v2ray.ang.ui.mobile.server.ProfileEditorResult.finishDeleted
 import com.v2ray.ang.ui.mobile.server.ProfileEditorResult.finishSaved
 import com.v2ray.ang.vm.ProfileEditorRepository
@@ -95,8 +83,21 @@ abstract class BaseServerActivity : BaseComponentActivity() {
     @Composable
     final override fun ScreenContent() {
         val opened by viewModel.opened.collectAsStateWithLifecycle()
-        if (opened == null) EditorLoading(serverConfigType.toString()) { finish() } else EditorContent()
+        if (opened == null) {
+            // v2pher: the page as it will be, its header and its bar, with the progress line where the form comes.
+            V2pherEditorPage(
+                eyebrow = serverConfigType.toString(),
+                title = editorHeadline(),
+                onBack = { finish() },
+                isLoading = true
+            ) {}
+        } else {
+            EditorContent()
+        }
     }
+
+    /** v2pher: what the page is called in big letters, by whether it opened on a profile or makes a new one. */
+    protected fun editorHeadline(): String = if (editGuid.isEmpty()) "New server" else "Edit server"
 
     /** PattNG: the screen's form, shown once the profile it opened on is read, see [initialConfig]. */
     @Composable
@@ -144,7 +145,7 @@ abstract class BaseServerActivity : BaseComponentActivity() {
     protected fun CommonBasicFields(
         state: ServerUiState
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             FormTextField(
                 label = stringResource(R.string.server_lab_remarks),
                 value = state.remarks,
@@ -172,7 +173,8 @@ abstract class BaseServerActivity : BaseComponentActivity() {
         state: ServerUiState,
         options: FieldOptions
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            V2pherFormSection(caption = "Transport")
             FormDropdownField(
                 stringResource(R.string.server_lab_network),
                 state.network,
@@ -361,8 +363,10 @@ abstract class BaseServerActivity : BaseComponentActivity() {
         // PattNG: cipherSuites, which MASQUE over HTTP/3 does not use, see CoreOutboundBuilder.toOutboundMasque
         showCipherSuites: Boolean = true
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             if (showSecuritySelector) {
+                // v2pher: a page that shows no selector names the group itself, see ServerMasqueActivity.
+                V2pherFormSection(caption = "Security")
                 FormDropdownField(
                     stringResource(R.string.server_lab_stream_security),
                     state.streamSecurity,
@@ -391,7 +395,7 @@ abstract class BaseServerActivity : BaseComponentActivity() {
 
             if (state.streamSecurity == TLS) {
                 if (showAllowInsecure) {
-                    SettingsSwitchItem(
+                    V2pherFormSwitchRow(
                         title = stringResource(R.string.server_lab_allow_insecure),
                         checked = state.allowInsecure,
                         onCheckedChange = { state.allowInsecure = it }
@@ -418,7 +422,7 @@ abstract class BaseServerActivity : BaseComponentActivity() {
                     options.curvePreferencesOptions,
                     { state.curvePreferences = it }
                 )
-                SettingsSwitchItem(
+                V2pherFormSwitchRow(
                     title = stringResource(R.string.server_lab_enable_session_resumption),
                     checked = state.enableSessionResumption,
                     onCheckedChange = { state.enableSessionResumption = it }
@@ -446,13 +450,14 @@ abstract class BaseServerActivity : BaseComponentActivity() {
                     state.pinnedCA256,
                     { state.pinnedCA256 = it }
                 )
-                Button(
+                V2pherOutlineButton(
+                    text = stringResource(R.string.pinned_ca256_action_fetch),
                     onClick = { viewModel.fetchCertificateFingerprint(buildProfileItem(), state) },
                     enabled = !state.isFetchingCert,
-                    modifier = Modifier.padding(start = 16.dp).then(LocalEditorFocus.current?.target() ?: Modifier)
-                ) {
-                    Text(stringResource(R.string.pinned_ca256_action_fetch))
-                }
+                    modifier = Modifier
+                        .padding(start = V2pherPageMargin, top = 4.dp)
+                        .then(LocalEditorFocus.current?.target() ?: Modifier)
+                )
             } else if (state.streamSecurity == REALITY) {
                 FormTextField(
                     stringResource(R.string.server_lab_public_key),
@@ -523,50 +528,21 @@ abstract class BaseServerActivity : BaseComponentActivity() {
             onSaved = { guid -> finishSaved(guid, viewModel.isRunning.value == true) },
             onDeleted = { finishDeleted(editGuid) }
         )
-        Scaffold(
-            contentWindowInsets = WindowInsets(0),
-            topBar = {
-                AppTopBar(
-                    title = title,
-                    onBackClick = { finish() },
-                    navigationIcon = {
-                        IconButton(onClick = ::finish, modifier = focus.target()) {
-                            Icon(painterResource(R.drawable.ic_arrow_back_24dp), stringResource(R.string.acc_back))
-                        }
-                    },
-                    actions = {
-                        if (editGuid.isNotEmpty() && running == false) {
-                            IconButton(onClick = { showDeleteDialog = true }, modifier = focus.target()) {
-                                Icon(
-                                    painterResource(R.drawable.ic_delete_24dp),
-                                    stringResource(R.string.acc_delete)
-                                )
-                            }
-                        }
-                        IconButton(onClick = onSaveClick, modifier = focus.target()) {
-                            Icon(
-                                painterResource(R.drawable.ic_fab_check),
-                                stringResource(R.string.acc_save)
-                            )
-                        }
-                    }
-                )
-            }
-        ) { innerPadding ->
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding)
-                    .consumeWindowInsets(innerPadding)
-                    .imePadding()
-                    .verticalScroll(scrollState)
-                    .verticalScrollbar(scrollState)
-                    .padding(bottom = 36.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                CompositionLocalProvider(LocalEditorFocus provides focus) { content() }
-                NavigationBarsSpacer()
-            }
+        // v2pher: the page as the desktop app's editor is drawn: the protocol over the headline, the form, and under
+        // it Delete in red, Cancel and Save.
+        V2pherEditorPage(
+            eyebrow = title,
+            title = editorHeadline(),
+            onBack = { finish() },
+            lead = "How v2pher reaches this server. A field left empty keeps its default.",
+            focus = focus,
+            onSave = onSaveClick,
+            onDelete = if (editGuid.isNotEmpty() && running == false) {
+                { showDeleteDialog = true }
+            } else null,
+            scrollState = scrollState
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) { content() }
         }
         if (showDeleteDialog) {
             DeleteConfirmDialog(

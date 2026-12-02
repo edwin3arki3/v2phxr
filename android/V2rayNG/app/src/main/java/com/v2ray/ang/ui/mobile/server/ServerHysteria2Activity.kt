@@ -1,8 +1,6 @@
 package com.v2ray.ang.ui.mobile.server
 
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -20,10 +18,12 @@ import com.v2ray.ang.handler.CertificateFingerprintManager
 import com.v2ray.ang.ui.mobile.compose.FormDropdownField
 import com.v2ray.ang.ui.mobile.compose.FormTextField
 import com.v2ray.ang.ui.mobile.compose.LocalEditorFocus
-import com.v2ray.ang.ui.mobile.compose.SettingsSwitchItem
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.v2ray.ang.ui.mobile.compose.V2pherFormSwitchRow
+import com.v2ray.ang.ui.mobile.compose.V2pherOutlineButton
+import com.v2ray.ang.ui.mobile.compose.V2pherPageMargin
 
 class ServerHysteria2Activity : BaseServerActivity() {
 
@@ -121,7 +121,7 @@ class ServerHysteria2Activity : BaseServerActivity() {
             { state.bandwidthUp = it }
         )
 
-        SettingsSwitchItem(
+        V2pherFormSwitchRow(
             title = stringResource(R.string.server_lab_allow_insecure),
             checked = state.allowInsecure,
             onCheckedChange = { state.allowInsecure = it }
@@ -153,18 +153,19 @@ class ServerHysteria2Activity : BaseServerActivity() {
             { state.finalMask = it }
         )
 
-        Button(
-            onClick = {
+        V2pherOutlineButton(
+            text = stringResource(R.string.pinned_ca256_action_fetch),
+            onClick = click@{
                 if (state.address.isBlank()) {
                     context.toast(R.string.server_lab_address)
-                    return@Button
+                    return@click
                 }
                 if (
                     state.configType != EConfigType.HYSTERIA2 &&
                     (state.port.toIntOrNull() ?: 0) <= 0
                 ) {
                     context.toast(R.string.server_lab_port)
-                    return@Button
+                    return@click
                 }
                 val temp = state.toProfileItem(initialConfig)
                 scope.launch {
@@ -185,10 +186,10 @@ class ServerHysteria2Activity : BaseServerActivity() {
                 }
             },
             enabled = !state.isFetchingCert,
-            modifier = Modifier.padding(start = 16.dp).then(LocalEditorFocus.current?.target() ?: Modifier)
-        ) {
-            Text(stringResource(R.string.pinned_ca256_action_fetch))
-        }
+            modifier = Modifier
+                .padding(start = V2pherPageMargin, top = 4.dp)
+                .then(LocalEditorFocus.current?.target() ?: Modifier)
+        )
     }
 }
 

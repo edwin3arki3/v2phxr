@@ -23,11 +23,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -45,7 +42,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -73,10 +69,8 @@ import com.v2ray.ang.extension.toast
 import com.v2ray.ang.extension.toastError
 import com.v2ray.ang.extension.toastSuccess
 import com.v2ray.ang.fmt.AetherFmt
-import com.v2ray.ang.ui.mobile.compose.CollapsiblePreferenceGroupHeader
 import com.v2ray.ang.ui.mobile.compose.FormDropdownField
 import com.v2ray.ang.ui.mobile.compose.FormTextField
-import com.v2ray.ang.ui.mobile.compose.SettingsSwitchItem
 import com.v2ray.ang.ui.mobile.compose.verticalScrollbar
 import com.v2ray.ang.util.Utils
 import kotlinx.coroutines.launch
@@ -88,6 +82,19 @@ import com.v2ray.ang.vm.AetherLogText
 import com.v2ray.ang.vm.AetherScanState
 import com.v2ray.ang.vm.ServerAetherViewModel
 import com.v2ray.ang.vm.holdsChecked
+import androidx.compose.ui.unit.sp
+import com.v2ray.ang.ui.mobile.compose.V2pher
+import com.v2ray.ang.ui.mobile.compose.V2pherAlertDialog
+import com.v2ray.ang.ui.mobile.compose.V2pherEyebrow
+import com.v2ray.ang.ui.mobile.compose.V2pherPrimaryButton
+import com.v2ray.ang.ui.mobile.compose.V2pherFormCollapsibleSection
+import com.v2ray.ang.ui.mobile.compose.V2pherFormNote
+import com.v2ray.ang.ui.mobile.compose.V2pherFormSwitchRow
+import com.v2ray.ang.ui.mobile.compose.V2pherOutlineButton
+import com.v2ray.ang.ui.mobile.compose.V2pherPageMargin
+import com.v2ray.ang.ui.mobile.compose.V2pherRowDivider
+import com.v2ray.ang.ui.mobile.compose.V2pherSwitchMark
+import com.v2ray.ang.ui.mobile.compose.V2pherTextAction
 
 class ServerAetherActivity : BaseServerActivity() {
 
@@ -192,13 +199,12 @@ class ServerAetherActivity : BaseServerActivity() {
         ) {
             // The WARP keys are shared by every Aether profile and got on a page of their own, with settings of its own.
             // A scan holds the exit a run of that page dials out through, so the page opens once it has ended.
-            OutlinedButton(
+            V2pherOutlineButton(
+                text = stringResource(R.string.aether_action_renew_key),
                 onClick = { startActivity(Intent(this@ServerAetherActivity, ServerAetherKeysActivity::class.java)) },
                 enabled = !isScanning,
-                modifier = Modifier.padding(horizontal = 16.dp)
-            ) {
-                Text(stringResource(R.string.aether_action_renew_key))
-            }
+                modifier = Modifier.padding(horizontal = V2pherPageMargin, vertical = 6.dp)
+            )
             FormTextField(
                 stringResource(R.string.server_lab_remarks),
                 uiState.remarks,
@@ -231,7 +237,7 @@ class ServerAetherActivity : BaseServerActivity() {
                     )
                 }
                 if (usesHttp2) {
-                    SettingsSwitchItem(
+                    V2pherFormSwitchRow(
                         title = stringResource(R.string.aether_lab_fragment),
                         checked = uiState.aetherFragment,
                         onCheckedChange = { uiState.aetherFragment = it }
@@ -252,7 +258,7 @@ class ServerAetherActivity : BaseServerActivity() {
                     }
                 }
                 if (protocol.overMasque) {
-                    SettingsSwitchItem(
+                    V2pherFormSwitchRow(
                         title = stringResource(R.string.aether_lab_ech),
                         summary = stringResource(R.string.aether_hint_ech),
                         checked = uiState.aetherEch,
@@ -336,12 +342,7 @@ class ServerAetherActivity : BaseServerActivity() {
             )
             if (psiphon != AetherPsiphon.OFF) {
                 if (!isPsiphonAvailable) {
-                    Text(
-                        text = stringResource(R.string.aether_psiphon_unavailable),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.padding(horizontal = 16.dp)
-                    )
+                    V2pherFormNote(text = stringResource(R.string.aether_psiphon_unavailable), color = V2pher.Red)
                 }
                 AetherDropdownField(
                     label = R.string.aether_lab_psiphon_mode,
@@ -372,28 +373,18 @@ class ServerAetherActivity : BaseServerActivity() {
                     val cdnSetLabels = stringArrayResource(R.array.aether_psiphon_cdn_set_entries)
                     val chosenSets = uiState.aetherPsiphonCdnSetChoice
                     var showCdnSets by rememberSaveable { mutableStateOf(chosenSets.isNotEmpty()) }
-                    CollapsiblePreferenceGroupHeader(
-                        title = stringResource(R.string.aether_lab_psiphon_cdn_sets),
+                    V2pherFormCollapsibleSection(
+                        caption = stringResource(R.string.aether_lab_psiphon_cdn_sets),
                         expanded = showCdnSets,
                         onExpandedChange = { showCdnSets = it }
                     )
-                    Text(
-                        text = if (chosenSets.isEmpty()) {
+                    V2pherFormNote(text = if (chosenSets.isEmpty()) {
                             stringResource(R.string.aether_psiphon_cdn_sets_all)
                         } else {
                             AetherPsiphonCdnSet.entries.filter { it in chosenSets }.joinToString(", ") { set -> cdnSetLabels.getOrElse(set.ordinal) { _ -> set.type } }
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 16.dp)
-                    )
+                        }, color = V2pher.Dim)
                     if (showCdnSets) {
-                        Text(
-                            text = stringResource(R.string.aether_hint_psiphon_cdn_sets),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp)
-                        )
+                        V2pherFormNote(text = stringResource(R.string.aether_hint_psiphon_cdn_sets), color = V2pher.Dim)
                         AetherPsiphonCdnSet.entries.forEach { set ->
                             val chosen = set in chosenSets
                             // One node per row: the row toggles, the box only shows.
@@ -401,12 +392,17 @@ class ServerAetherActivity : BaseServerActivity() {
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .toggleable(value = chosen, role = Role.Checkbox, onValueChange = { uiState.setPsiphonCdnSet(set, it) })
-                                    .padding(horizontal = 16.dp, vertical = 4.dp),
+                                    .padding(horizontal = V2pherPageMargin, vertical = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Checkbox(checked = chosen, onCheckedChange = null)
+                                V2pherSwitchMark(checked = chosen)
                                 Spacer(modifier = Modifier.width(12.dp))
-                                Text(text = cdnSetLabels.getOrElse(set.ordinal) { _ -> set.type }, style = MaterialTheme.typography.bodyMedium)
+                                Text(
+                                    text = cdnSetLabels.getOrElse(set.ordinal) { _ -> set.type },
+                                    color = V2pher.Text,
+                                    fontFamily = V2pher.Sans,
+                                    fontSize = 14.sp
+                                )
                             }
                         }
                     }
@@ -416,26 +412,20 @@ class ServerAetherActivity : BaseServerActivity() {
                     regions = psiphonRegions,
                     onValueChange = { uiState.aetherPsiphonRegion = it }
                 )
-                SettingsSwitchItem(
+                V2pherFormSwitchRow(
                     title = stringResource(R.string.aether_lab_psiphon_bundled_list),
                     summary = stringResource(R.string.aether_hint_psiphon_bundled_list),
                     checked = uiState.aetherPsiphonBundledList,
                     onCheckedChange = { uiState.aetherPsiphonBundledList = it }
                 )
                 // What Psiphon has learned is shared by every profile, like the WARP key, and goes only while no session runs on it.
-                OutlinedButton(
+                V2pherOutlineButton(
+                    text = stringResource(R.string.aether_action_clear_psiphon),
                     onClick = aetherViewModel::clearPsiphonData,
                     enabled = isCoreAvailable && !isBusy && !sessionLive,
-                    modifier = Modifier.padding(horizontal = 16.dp)
-                ) {
-                    Text(stringResource(R.string.aether_action_clear_psiphon))
-                }
-                Text(
-                    text = stringResource(R.string.aether_hint_clear_psiphon),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 16.dp)
+                    modifier = Modifier.padding(horizontal = V2pherPageMargin, vertical = 6.dp)
                 )
+                V2pherFormNote(text = stringResource(R.string.aether_hint_clear_psiphon), color = V2pher.Dim)
             }
             AetherDropdownField(
                 label = R.string.aether_lab_tor,
@@ -450,12 +440,7 @@ class ServerAetherActivity : BaseServerActivity() {
                 // alone it has to reach Tor first, and where Tor is blocked that takes the transport program.
                 val bridgesUsed = torBridges != AetherTorBridges.NEVER && !(tor == AetherTor.CHAIN && torBridges == AetherTorBridges.AUTO)
                 if (bridgesUsed && !isTorTransportsAvailable) {
-                    Text(
-                        text = stringResource(R.string.aether_tor_transports_unavailable),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.padding(horizontal = 16.dp)
-                    )
+                    V2pherFormNote(text = stringResource(R.string.aether_tor_transports_unavailable), color = V2pher.Red)
                 }
                 AetherDropdownField(
                     label = R.string.aether_lab_tor_bridges,
@@ -522,8 +507,8 @@ class ServerAetherActivity : BaseServerActivity() {
                     onValueChange = { uiState.aetherIpVersion = it }
                 )
             }
-            CollapsiblePreferenceGroupHeader(
-                title = stringResource(R.string.aether_lab_other_settings),
+            V2pherFormCollapsibleSection(
+                caption = stringResource(R.string.aether_lab_other_settings),
                 expanded = showOther,
                 onExpandedChange = { showOther = it }
             )
@@ -559,39 +544,28 @@ class ServerAetherActivity : BaseServerActivity() {
             // After every setting it runs on, the DNS and the exit rule of Other settings included.
             if (warpUsed) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 16.dp),
+                    modifier = Modifier.padding(horizontal = V2pherPageMargin, vertical = 6.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Button(
+                    if (isScanning) {
+                        ProgressMark()
+                    }
+                    V2pherOutlineButton(
+                        text = stringResource(if (isScanning) R.string.aether_action_scanning else R.string.aether_action_scan),
                         onClick = { aetherViewModel.scan(uiState.toProfileItem(initialConfig, listenPort)) },
                         enabled = isCoreAvailable && !isBusy && !scanBlocked
-                    ) {
-                        if (isScanning) {
-                            ProgressMark()
-                        }
-                        Text(stringResource(if (isScanning) R.string.aether_action_scanning else R.string.aether_action_scan))
-                    }
+                    )
                     if (isScanning) {
-                        TextButton(onClick = aetherViewModel::cancelScan) {
-                            Text(stringResource(R.string.action_cancel))
-                        }
+                        V2pherTextAction(text = stringResource(R.string.action_cancel), onClick = aetherViewModel::cancelScan)
                     }
                 }
                 if (scanBlocked) {
-                    Text(
-                        text = stringResource(R.string.aether_scan_blocked),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 16.dp)
-                    )
+                    V2pherFormNote(text = stringResource(R.string.aether_scan_blocked), color = V2pher.Dim)
                 }
             }
             if (!isCoreAvailable) {
-                Text(
-                    text = stringResource(R.string.aether_unsupported_abi),
-                    modifier = Modifier.padding(horizontal = 16.dp)
-                )
+                V2pherFormNote(text = stringResource(R.string.aether_unsupported_abi), color = V2pher.Yellow)
             }
             // The command the core is started with, built from the settings above and open to a hand
             // that needs an option the settings have no field for.
@@ -605,12 +579,12 @@ class ServerAetherActivity : BaseServerActivity() {
                 supportingText = if (customCommand) stringResource(R.string.aether_command_custom) else null
             )
             if (customCommand) {
-                TextButton(
+                V2pherTextAction(
+                    text = stringResource(R.string.aether_action_use_settings),
                     onClick = { uiState.aetherCommand = "" },
-                    modifier = Modifier.padding(horizontal = 16.dp)
-                ) {
-                    Text(stringResource(R.string.aether_action_use_settings))
-                }
+                    modifier = Modifier.padding(horizontal = V2pherPageMargin - 10.dp),
+                    color = V2pher.Text
+                )
             }
             AetherLogPanel(entries = log)
         }
@@ -769,25 +743,23 @@ private fun AetherRegionField(value: String, regions: List<String>, onValueChang
  */
 @Composable
 private fun AetherKeysMissingDialog(anywayText: String, onGetKeys: () -> Unit, onAnyway: () -> Unit, onDismiss: () -> Unit) {
-    AlertDialog(
+    V2pherAlertDialog(
         onDismissRequest = onDismiss,
         text = {
             Text(
                 text = stringResource(R.string.aether_keys_missing),
-                style = MaterialTheme.typography.bodyMedium
+                color = V2pher.Dim,
+                fontFamily = V2pher.Sans,
+                fontSize = 14.sp,
+                lineHeight = 20.sp
             )
         },
         confirmButton = {
-            TextButton(onClick = onAnyway) {
-                Text(anywayText)
-            }
+            V2pherPrimaryButton(text = anywayText, onClick = onAnyway)
         },
         dismissButton = {
-            TextButton(onClick = onGetKeys) {
-                Text(stringResource(R.string.aether_action_renew_key))
-            }
-        },
-        containerColor = MaterialTheme.colorScheme.surface
+            V2pherOutlineButton(text = stringResource(R.string.aether_action_renew_key), onClick = onGetKeys)
+        }
     )
 }
 
@@ -797,6 +769,7 @@ internal fun ProgressMark() {
         modifier = Modifier
             .padding(end = 8.dp)
             .size(18.dp),
+        color = V2pher.Green,
         strokeWidth = 2.dp
     )
 }
@@ -812,28 +785,27 @@ internal fun AetherLogPanel(entries: List<AetherLogEntry>, @StringRes emptyText:
     }
 
     Column(
-        modifier = Modifier.padding(horizontal = 16.dp),
+        modifier = Modifier.padding(start = V2pherPageMargin, end = V2pherPageMargin, top = 18.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
+        V2pherRowDivider()
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
+            V2pherEyebrow(
                 text = stringResource(R.string.aether_log_title),
-                style = MaterialTheme.typography.titleSmall,
                 modifier = Modifier.weight(1f)
             )
-            TextButton(
+            V2pherTextAction(
+                text = stringResource(R.string.logcat_copy),
                 onClick = {
                     Utils.setClipboard(context, entries.joinToString("\n") { it.text.resolve(context) })
                     context.toastSuccess(R.string.toast_success)
                 },
                 enabled = entries.isNotEmpty()
-            ) {
-                Text(stringResource(R.string.logcat_copy))
-            }
+            )
         }
         Surface(
-            color = MaterialTheme.colorScheme.surfaceContainerHighest,
-            shape = MaterialTheme.shapes.medium,
+            color = V2pher.Surface,
+            shape = V2pher.Panel,
             modifier = Modifier
                 .fillMaxWidth()
                 .height(280.dp)
@@ -842,7 +814,7 @@ internal fun AetherLogPanel(entries: List<AetherLogEntry>, @StringRes emptyText:
                 Text(
                     text = stringResource(emptyText),
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = V2pher.Dim,
                     modifier = Modifier.padding(12.dp)
                 )
             } else {
@@ -857,7 +829,7 @@ internal fun AetherLogPanel(entries: List<AetherLogEntry>, @StringRes emptyText:
                     items(items = entries, key = { it.id }) { entry ->
                         Text(
                             text = entry.text.asString(),
-                            style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+                            style = MaterialTheme.typography.bodySmall.copy(fontFamily = V2pher.Mono),
                             color = logColor(entry)
                         )
                     }
@@ -880,8 +852,8 @@ private fun AetherLogText.resolve(context: Context): String = when (this) {
 
 @Composable
 private fun logColor(entry: AetherLogEntry): Color = when {
-    entry.priority >= Log.ERROR -> MaterialTheme.colorScheme.error
-    entry.priority == Log.WARN -> MaterialTheme.colorScheme.tertiary
-    entry.text is AetherLogText.Resource -> MaterialTheme.colorScheme.onSurface
-    else -> MaterialTheme.colorScheme.onSurfaceVariant
+    entry.priority >= Log.ERROR -> V2pher.Red
+    entry.priority == Log.WARN -> V2pher.Yellow
+    entry.text is AetherLogText.Resource -> V2pher.Text
+    else -> V2pher.Dim
 }

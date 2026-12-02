@@ -6,23 +6,14 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.consumeWindowInsets
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -48,18 +39,23 @@ import com.v2ray.ang.enums.AetherKeyKind
 import com.v2ray.ang.extension.toastError
 import com.v2ray.ang.extension.toastSuccess
 import com.v2ray.ang.ui.mobile.base.BaseComponentActivity
-import com.v2ray.ang.ui.mobile.compose.AppTopBar
 import com.v2ray.ang.ui.mobile.compose.FormDropdownField
 import com.v2ray.ang.ui.mobile.compose.FormTextField
-import com.v2ray.ang.ui.mobile.compose.NavigationBarsSpacer
-import com.v2ray.ang.ui.mobile.compose.PreferenceGroupHeader
-import com.v2ray.ang.ui.mobile.compose.SettingsSwitchItem
-import com.v2ray.ang.ui.mobile.compose.verticalScrollbar
 import kotlinx.coroutines.launch
 import com.v2ray.ang.vm.AetherKeysNotice
 import com.v2ray.ang.vm.AetherKeysRepository
 import com.v2ray.ang.vm.AetherKeysViewModel
 import com.v2ray.ang.vm.AetherSession
+import androidx.compose.material3.RadioButtonDefaults
+import androidx.compose.ui.unit.sp
+import com.v2ray.ang.ui.mobile.compose.V2pher
+import com.v2ray.ang.ui.mobile.compose.V2pherEditorPage
+import com.v2ray.ang.ui.mobile.compose.V2pherFormNote
+import com.v2ray.ang.ui.mobile.compose.V2pherFormSection
+import com.v2ray.ang.ui.mobile.compose.V2pherFormSwitchRow
+import com.v2ray.ang.ui.mobile.compose.V2pherPageMargin
+import com.v2ray.ang.ui.mobile.compose.V2pherPrimaryButton
+import com.v2ray.ang.ui.mobile.compose.V2pherTextAction
 
 /**
  * The page that gets new WARP keys, opened from the Aether editor. Its settings are its own: no profile's settings
@@ -104,32 +100,22 @@ class ServerAetherKeysActivity : BaseComponentActivity() {
             viewModel.onNoticeShown()
         }
 
-        Scaffold(
-            contentWindowInsets = WindowInsets(0),
-            topBar = {
-                AppTopBar(
-                    title = stringResource(R.string.aether_action_get_keys),
-                    onBackClick = { finish() }
-                )
-            }
-        ) { innerPadding ->
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding)
-                    .consumeWindowInsets(innerPadding)
-                    .imePadding()
-                    .verticalScroll(scrollState)
-                    .verticalScrollbar(scrollState)
-                    .padding(bottom = 36.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
+        // v2pher: a page of its own actions, with no Save: the header, the form and the log.
+        V2pherEditorPage(
+            eyebrow = "Aether",
+            title = stringResource(R.string.aether_action_get_keys),
+            onBack = { finish() },
+            lead = "The WARP keys every Aether server shares.",
+            isLoading = isRenewing,
+            scrollState = scrollState,
+            showBar = false
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 // Shown once the settings are read, so that nothing typed before is overwritten by them.
                 if (settings != null) {
                     KeysForm(settings, exitNodes, isCoreAvailable, isRenewing, session)
                 }
                 AetherLogPanel(entries = log, emptyText = R.string.aether_keys_log_empty)
-                NavigationBarsSpacer()
             }
         }
     }
@@ -143,7 +129,7 @@ class ServerAetherKeysActivity : BaseComponentActivity() {
         session: AetherSession?,
     ) {
         val enabled = !isRenewing
-        PreferenceGroupHeader(title = stringResource(R.string.aether_keys_lab_kind))
+        V2pherFormSection(caption = stringResource(R.string.aether_keys_lab_kind))
         // The protocols by the names the editor gives them, matched by the word the core takes for each.
         val all = stringResource(R.string.aether_keys_kind_all)
         val protocolLabels = stringArrayResource(R.array.aether_protocol_entries)
@@ -156,14 +142,21 @@ class ServerAetherKeysActivity : BaseComponentActivity() {
                     modifier = Modifier
                         .fillMaxWidth()
                         .selectable(selected = selected, enabled = enabled, role = Role.RadioButton, onClick = { viewModel.setKind(kind) })
-                        .padding(horizontal = 16.dp, vertical = 4.dp),
+                        .padding(horizontal = V2pherPageMargin, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    RadioButton(selected = selected, onClick = null, enabled = enabled)
+                    RadioButton(
+                        selected = selected,
+                        onClick = null,
+                        enabled = enabled,
+                        colors = RadioButtonDefaults.colors(selectedColor = V2pher.Green, unselectedColor = V2pher.Dim)
+                    )
                     Spacer(modifier = Modifier.width(12.dp))
                     Text(
                         text = if (kind == AetherKeyKind.ALL) all else protocolLabels.getOrElse(protocolValues.indexOf(kind.type)) { kind.type },
-                        style = MaterialTheme.typography.bodyLarge
+                        color = if (enabled) V2pher.Text else V2pher.Dim,
+                        fontFamily = V2pher.Sans,
+                        fontSize = 14.sp
                     )
                 }
             }
@@ -214,7 +207,7 @@ class ServerAetherKeysActivity : BaseComponentActivity() {
         )
         // --fragment, which in a run that only registers keys sends the ClientHello of the calls to the WARP API in
         // pieces, as the editor's fragmenting of MASQUE over HTTP/2 does for those calls and the handshake.
-        SettingsSwitchItem(
+        V2pherFormSwitchRow(
             title = stringResource(R.string.aether_lab_fragment),
             summary = stringResource(R.string.aether_keys_hint_fragment),
             checked = settings.fragment,
@@ -237,7 +230,7 @@ class ServerAetherKeysActivity : BaseComponentActivity() {
                 placeholder = stringResource(R.string.aether_hint_fragment_delay)
             )
         }
-        SettingsSwitchItem(
+        V2pherFormSwitchRow(
             title = stringResource(R.string.aether_lab_ech),
             summary = stringResource(R.string.aether_keys_hint_ech),
             checked = settings.ech,
@@ -298,38 +291,27 @@ class ServerAetherKeysActivity : BaseComponentActivity() {
         // A session keeps the keys it uses; the keys of the other protocols can change under it.
         val blocked = AetherKeys.kindOf(AetherKeys.runArguments(settings))?.let { session?.usesKeysOf(it) } == true
         Row(
-            modifier = Modifier.padding(horizontal = 16.dp),
+            modifier = Modifier.padding(horizontal = V2pherPageMargin, vertical = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Button(
+            if (isRenewing) {
+                ProgressMark()
+            }
+            V2pherPrimaryButton(
+                text = stringResource(if (isRenewing) R.string.aether_action_renewing_key else R.string.aether_action_get_keys),
                 onClick = viewModel::getKeys,
                 enabled = isCoreAvailable && !isRenewing && !blocked
-            ) {
-                if (isRenewing) {
-                    ProgressMark()
-                }
-                Text(stringResource(if (isRenewing) R.string.aether_action_renewing_key else R.string.aether_action_get_keys))
-            }
+            )
             if (isRenewing) {
-                TextButton(onClick = viewModel::cancel) {
-                    Text(stringResource(R.string.action_cancel))
-                }
+                V2pherTextAction(text = stringResource(R.string.action_cancel), onClick = viewModel::cancel)
             }
         }
         if (blocked) {
-            Text(
-                text = stringResource(R.string.aether_renew_blocked),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 16.dp)
-            )
+            V2pherFormNote(text = stringResource(R.string.aether_renew_blocked))
         }
         if (!isCoreAvailable) {
-            Text(
-                text = stringResource(R.string.aether_unsupported_abi),
-                modifier = Modifier.padding(horizontal = 16.dp)
-            )
+            V2pherFormNote(text = stringResource(R.string.aether_unsupported_abi), color = V2pher.Yellow)
         }
         // The command the core is started with, built from the settings above and open to a hand that needs an
         // option the page has no field for.
@@ -344,13 +326,13 @@ class ServerAetherKeysActivity : BaseComponentActivity() {
             supportingText = if (customCommand) stringResource(R.string.aether_command_custom) else null
         )
         if (customCommand) {
-            TextButton(
+            V2pherTextAction(
+                text = stringResource(R.string.aether_action_use_settings),
                 onClick = viewModel::useSettings,
-                enabled = enabled,
-                modifier = Modifier.padding(horizontal = 16.dp)
-            ) {
-                Text(stringResource(R.string.aether_action_use_settings))
-            }
+                modifier = Modifier.padding(horizontal = V2pherPageMargin - 10.dp),
+                color = V2pher.Text,
+                enabled = enabled
+            )
         }
     }
 }

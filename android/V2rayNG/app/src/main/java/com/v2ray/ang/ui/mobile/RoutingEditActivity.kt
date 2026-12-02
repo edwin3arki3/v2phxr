@@ -5,25 +5,10 @@ import android.os.Bundle
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.consumeWindowInsets
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -32,7 +17,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -44,18 +28,21 @@ import com.v2ray.ang.R
 import com.v2ray.ang.dto.entities.RulesetItem
 import com.v2ray.ang.extension.nullIfBlank
 import com.v2ray.ang.ui.mobile.base.BaseComponentActivity
-import com.v2ray.ang.ui.mobile.base.EditorLoading
 import com.v2ray.ang.ui.mobile.base.EditorOutcomeEffect
-import com.v2ray.ang.ui.mobile.compose.AppTopBar
 import com.v2ray.ang.ui.mobile.compose.DeleteConfirmDialog
 import com.v2ray.ang.ui.mobile.compose.FormDropdownField
 import com.v2ray.ang.ui.mobile.compose.FormTextField
-import com.v2ray.ang.ui.mobile.compose.NavigationBarsSpacer
 import com.v2ray.ang.ui.mobile.compose.ServerSelectListDialog
-import com.v2ray.ang.ui.mobile.compose.SettingsSwitchItem
-import com.v2ray.ang.ui.mobile.compose.verticalScrollbar
 import com.v2ray.ang.vm.RoutingEditRepository
 import com.v2ray.ang.vm.RoutingEditViewModel
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import com.v2ray.ang.ui.mobile.compose.V2pherEditorPage
+import com.v2ray.ang.ui.mobile.compose.V2pherFormNote
+import com.v2ray.ang.ui.mobile.compose.V2pherFormSection
+import com.v2ray.ang.ui.mobile.compose.V2pherFormSwitchRow
+import com.v2ray.ang.ui.mobile.compose.V2pherOutlineButton
+import com.v2ray.ang.ui.mobile.compose.V2pherPageMargin
 
 private val ROUTING_NETWORK_OPTIONS = listOf("tcp", "udp", "tcp,udp")
 
@@ -103,7 +90,12 @@ class RoutingEditActivity : BaseComponentActivity() {
         // read off the main thread; until they are, the screen waits.
         val rule = opened
         if (rule == null) {
-            EditorLoading(stringResource(R.string.routing_settings_rule_title)) { finish() }
+            V2pherEditorPage(
+                eyebrow = "Routing",
+                title = "Rule",
+                onBack = { finish() },
+                isLoading = true
+            ) {}
             return
         }
         RoutingEditScreen(
@@ -202,50 +194,30 @@ fun RoutingEditScreen(
         return rulesetItem
     }
 
-    Scaffold(
-        contentWindowInsets = WindowInsets(0),
-        topBar = {
-            AppTopBar(
-                title = stringResource(R.string.routing_settings_rule_title),
-                onBackClick = onBackClick,
-                actions = {
-                    // PattNG: a rule the editor found, by its id, or at its position before rules had ids; one gone by
-                    // then opens as a new one, with none to delete.
-                    if (initial != null) {
-                        IconButton(onClick = { showDeleteConfirm = true }) {
-                            Icon(
-                                painterResource(R.drawable.ic_delete_24dp),
-                                contentDescription = stringResource(R.string.acc_delete)
-                            )
-                        }
-                    }
-                    IconButton(onClick = {
-                        val remarksErr = remarks.isBlank()
-                        isRemarksError = remarksErr
+    // v2pher: the page as the desktop app's rule editor is drawn: the header, the form, and under it Delete, Cancel
+    // and Save.
+    run {
+        V2pherEditorPage(
+            eyebrow = "Routing",
+            title = if (initial != null) "Edit rule" else "New rule",
+            onBack = onBackClick,
+            lead = "A rule sends matching traffic through the VPN, straight out, or nowhere.",
+            saveText = "Save the rule",
+            onSave = {
+                val remarksErr = remarks.isBlank()
+                isRemarksError = remarksErr
 
-                        val hasError = remarksErr
-                        if (!hasError) {
-                            onSave(buildRuleset())
-                        }
-                    }) {
-                        Icon(
-                            painterResource(R.drawable.ic_fab_check),
-                            contentDescription = stringResource(R.string.acc_save)
-                        )
-                    }
+                val hasError = remarksErr
+                if (!hasError) {
+                    onSave(buildRuleset())
                 }
-            )
-        }
-    ) { innerPadding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .consumeWindowInsets(innerPadding)
-                .imePadding()
-                .verticalScroll(scrollState)
-                .verticalScrollbar(scrollState)
-                .padding(vertical = 8.dp)
+            },
+            // PattNG: a rule the editor found, by its id, or at its position before rules had ids; one gone by
+            // then opens as a new one, with none to delete.
+            onDelete = if (initial != null) {
+                { showDeleteConfirm = true }
+            } else null,
+            scrollState = scrollState
         ) {
             FormTextField(
                 label = stringResource(R.string.sub_setting_remarks),
@@ -253,17 +225,13 @@ fun RoutingEditScreen(
                 onValueChange = { remarks = it },
                 isError = isRemarksError
             )
-            SettingsSwitchItem(
+            V2pherFormSwitchRow(
                 title = stringResource(R.string.routing_settings_locked),
                 checked = locked,
                 onCheckedChange = { locked = it }
             )
-            Text(
-                text = stringResource(R.string.routing_settings_tips),
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            V2pherFormSection(caption = "What the rule matches")
+            V2pherFormNote(text = stringResource(R.string.routing_settings_tips))
             FormTextField(
                 label = stringResource(R.string.routing_settings_domain),
                 placeholder = stringResource(R.string.routing_settings_comma_tip),
@@ -284,7 +252,8 @@ fun RoutingEditScreen(
                 enabled = canUseProcess
             )
             if (canUseProcess) {
-                TextButton(
+                V2pherOutlineButton(
+                    text = processSelectTitle,
                     onClick = {
                         val current = processText
                             .split(",")
@@ -299,15 +268,8 @@ fun RoutingEditScreen(
                             )
                         )
                     },
-                    modifier = Modifier.padding(start = 16.dp)
-                ) {
-                    Icon(
-                        painterResource(R.drawable.ic_per_apps_24dp),
-                        contentDescription = null
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(processSelectTitle)
-                }
+                    modifier = Modifier.padding(start = V2pherPageMargin, top = 2.dp, bottom = 6.dp)
+                )
             }
             FormTextField(
                 label = stringResource(R.string.routing_settings_port),
@@ -326,11 +288,12 @@ fun RoutingEditScreen(
                 options = ROUTING_NETWORK_OPTIONS,
                 onValueChange = { network = it }
             )
+            V2pherFormSection(caption = "Where it goes")
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(end = 16.dp),
-                verticalAlignment = Alignment.CenterVertically
+                    .padding(end = V2pherPageMargin),
+                verticalAlignment = Alignment.Bottom
             ) {
                 FormDropdownField(
                     label = stringResource(R.string.routing_settings_outbound_tag),
@@ -343,15 +306,15 @@ fun RoutingEditScreen(
                     onValueChange = { outboundTag = it },
                     modifier = Modifier.weight(1f)
                 )
-                IconButton(onClick = { showOutboundDialog = true }) {
-                    Icon(
-                        painterResource(R.drawable.ic_search_24dp),
-                        contentDescription = stringResource(R.string.title_file_chooser)
-                    )
-                }
+                val chooseLabel = stringResource(R.string.title_file_chooser)
+                V2pherOutlineButton(
+                    text = "Servers",
+                    onClick = { showOutboundDialog = true },
+                    modifier = Modifier
+                        .padding(bottom = 8.dp)
+                        .semantics { contentDescription = chooseLabel }
+                )
             }
-            Spacer(modifier = Modifier.height(36.dp))
-            NavigationBarsSpacer()
         }
 
         if (showDeleteConfirm) {

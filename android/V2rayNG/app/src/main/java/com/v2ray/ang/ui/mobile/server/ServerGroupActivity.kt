@@ -4,19 +4,8 @@ import androidx.activity.viewModels
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.consumeWindowInsets
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -27,7 +16,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -45,21 +33,25 @@ import com.v2ray.ang.R
 import com.v2ray.ang.enums.BalancerStrategyType
 import com.v2ray.ang.enums.EConfigType
 import com.v2ray.ang.ui.mobile.base.BaseComponentActivity
-import com.v2ray.ang.ui.mobile.base.EditorLoading
 import com.v2ray.ang.ui.mobile.base.EditorOutcomeEffect
-import com.v2ray.ang.ui.mobile.compose.AppTopBar
 import com.v2ray.ang.ui.mobile.compose.DeleteConfirmDialog
 import com.v2ray.ang.ui.mobile.compose.FormDropdownField
 import com.v2ray.ang.ui.mobile.compose.FormTextField
-import com.v2ray.ang.ui.mobile.compose.NavigationBarsSpacer
 import com.v2ray.ang.ui.mobile.compose.ServerSelectListDialog
-import com.v2ray.ang.ui.mobile.compose.SettingsSwitchItem
 import com.v2ray.ang.vm.PolicyGroupEdit
 import com.v2ray.ang.vm.PolicyGroupSubscription
 import com.v2ray.ang.vm.ProfileEditorRepository
 import com.v2ray.ang.vm.ServerGroupViewModel
 import com.v2ray.ang.vm.pick
 import com.v2ray.ang.vm.policyGroupSubscriptions
+import androidx.compose.ui.unit.sp
+import com.v2ray.ang.ui.mobile.compose.V2pher
+import com.v2ray.ang.ui.mobile.compose.V2pherEditorPage
+import com.v2ray.ang.ui.mobile.compose.V2pherFormFieldFill
+import com.v2ray.ang.ui.mobile.compose.V2pherFormLabel
+import com.v2ray.ang.ui.mobile.compose.V2pherFormSwitchRow
+import com.v2ray.ang.ui.mobile.compose.V2pherPageMargin
+import com.v2ray.ang.ui.mobile.compose.V2pherTextAction
 
 class ServerGroupActivity : BaseComponentActivity() {
 
@@ -100,7 +92,12 @@ class ServerGroupActivity : BaseComponentActivity() {
         // the screen waits.
         val group = opened
         if (group == null) {
-            EditorLoading(EConfigType.POLICYGROUP.toString()) { finish() }
+            V2pherEditorPage(
+                eyebrow = EConfigType.POLICYGROUP.toString(),
+                title = if (editGuid.isEmpty()) "New group" else "Edit group",
+                onBack = { finish() },
+                isLoading = true
+            ) {}
             return
         }
         val all = stringResource(R.string.filter_config_all)
@@ -197,43 +194,27 @@ fun ServerGroupScreen(
     val selectedType = typeEntries.indexOf(typeValue).coerceAtLeast(0).toString()
     val supportsObservatory = BalancerStrategyType.from(selectedType).supportsObservatory
 
-    Scaffold(
-        contentWindowInsets = WindowInsets(0),
-        topBar = {
-            AppTopBar(
-                title = EConfigType.POLICYGROUP.toString(),
-                onBackClick = onBackClick,
-                actions = {
-                    if (showDelete) {
-                        IconButton(onClick = { showDeleteConfirm = true }) {
-                            Icon(painterResource(R.drawable.ic_delete_24dp), contentDescription = stringResource(R.string.acc_delete))
-                        }
-                    }
-                    IconButton(onClick = {
-                        val remarksErr = remarks.isBlank()
-                        isRemarksError = remarksErr
+    // v2pher: the page as the desktop app's editors are drawn: the header, the form, and under it Delete, Cancel and Save.
+    V2pherEditorPage(
+        eyebrow = EConfigType.POLICYGROUP.toString(),
+        title = if (editGuid.isEmpty()) "New group" else "Edit group",
+        onBack = onBackClick,
+        lead = "A group picks one of a subscription's servers by itself, by the rule you choose.",
+        onSave = {
+            val remarksErr = remarks.isBlank()
+            isRemarksError = remarksErr
 
-                        val hasError = remarksErr
-                        if (!hasError) {
-                            val typeIdx = typeEntries.indexOf(typeValue).coerceAtLeast(0)
-                            onSave(remarks, filter, typeIdx, pickedSubscription.id, testOutbounds, fallbackTag)
-                        }
-                    }) {
-                        Icon(painterResource(R.drawable.ic_fab_check), contentDescription = stringResource(R.string.acc_save))
-                    }
-                }
-            )
-        }
-    ) { innerPadding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .consumeWindowInsets(innerPadding)
-                .imePadding()
-                .padding(vertical = 8.dp)
-                .verticalScroll(rememberScrollState())
-        ) {
+            val hasError = remarksErr
+            if (!hasError) {
+                val typeIdx = typeEntries.indexOf(typeValue).coerceAtLeast(0)
+                onSave(remarks, filter, typeIdx, pickedSubscription.id, testOutbounds, fallbackTag)
+            }
+        },
+        onDelete = if (showDelete) {
+            { showDeleteConfirm = true }
+        } else null
+    ) {
+        Column {
             FormTextField(
                 label = stringResource(R.string.server_lab_remarks),
                 value = remarks,
@@ -254,7 +235,7 @@ fun ServerGroupScreen(
             )
             FormTextField(stringResource(R.string.title_policy_group_subscription_filter), filter, { filter = it })
             if (supportsObservatory) {
-                SettingsSwitchItem(
+                V2pherFormSwitchRow(
                     title = stringResource(R.string.title_policy_group_test_outbounds),
                     checked = testOutbounds,
                     onCheckedChange = { testOutbounds = it }
@@ -262,13 +243,12 @@ fun ServerGroupScreen(
                 if (testOutbounds) {
                     val fallbackLabel = stringResource(R.string.title_policy_group_fallback)
                     val fallbackDisplay = fallbackTag.ifBlank { stringResource(R.string.server_proxy_chain_member_unselected) }
-                    Text(
+                    V2pherFormLabel(
                         text = fallbackLabel,
-                        style = MaterialTheme.typography.bodyLarge,
-                        modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 8.dp)
+                        modifier = Modifier.padding(start = V2pherPageMargin, end = V2pherPageMargin, top = 6.dp, bottom = 6.dp)
                     )
                     Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                        modifier = Modifier.fillMaxWidth().padding(start = V2pherPageMargin, end = V2pherPageMargin - 10.dp, bottom = 6.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Surface(
@@ -279,31 +259,30 @@ fun ServerGroupScreen(
                                     stateDescription = fallbackDisplay
                                 }
                                 .clickable(role = Role.Button) { showFallbackDialog = true },
-                            shape = RoundedCornerShape(8.dp),
-                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                            shape = V2pher.Control,
+                            color = V2pherFormFieldFill
                         ) {
                             Text(
                                 text = fallbackDisplay,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = if (fallbackTag.isBlank()) MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
-                                else MaterialTheme.colorScheme.onSurface,
+                                color = if (fallbackTag.isBlank()) V2pher.Dim else V2pher.Text,
+                                fontFamily = V2pher.Sans,
+                                fontSize = 14.sp,
                                 fontWeight = if (fallbackTag.isBlank()) FontWeight.Normal else FontWeight.Medium,
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier
                                     .clearAndSetSemantics {}
-                                    .padding(horizontal = 12.dp, vertical = 8.dp)
+                                    .padding(horizontal = 14.dp, vertical = 12.dp)
                             )
                         }
-                        IconButton(onClick = { fallbackTag = "" }) {
-                            Icon(
-                                painterResource(R.drawable.ic_delete_24dp),
-                                contentDescription = "${stringResource(R.string.logcat_clear)}, $fallbackLabel"
-                            )
-                        }
+                        val clearFallback = "${stringResource(R.string.logcat_clear)}, $fallbackLabel"
+                        V2pherTextAction(
+                            text = stringResource(R.string.logcat_clear),
+                            onClick = { fallbackTag = "" },
+                            modifier = Modifier.semantics { contentDescription = clearFallback }
+                        )
                     }
                 }
-                NavigationBarsSpacer()
             }
         }
     }

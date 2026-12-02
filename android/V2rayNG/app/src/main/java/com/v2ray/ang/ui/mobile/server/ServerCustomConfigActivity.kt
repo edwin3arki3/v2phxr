@@ -8,8 +8,6 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -24,9 +22,6 @@ import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.selection.LocalTextSelectionColors
 import androidx.compose.foundation.text.selection.TextSelectionColors
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -47,13 +42,11 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -65,17 +58,24 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.v2ray.ang.R
 import com.v2ray.ang.enums.EConfigType
 import com.v2ray.ang.ui.mobile.base.BaseComponentActivity
-import com.v2ray.ang.ui.mobile.base.EditorLoading
 import com.v2ray.ang.ui.mobile.base.EditorOutcomeEffect
-import com.v2ray.ang.ui.mobile.compose.AppTopBar
 import com.v2ray.ang.ui.mobile.compose.DeleteConfirmDialog
 import com.v2ray.ang.ui.mobile.compose.FormTextField
-import com.v2ray.ang.ui.mobile.compose.NavigationBarsSpacer
 import com.v2ray.ang.ui.mobile.compose.horizontalScrollbar
 import com.v2ray.ang.ui.mobile.compose.verticalScrollbar
 import kotlinx.coroutines.flow.collectLatest
 import com.v2ray.ang.vm.ProfileEditorRepository
 import com.v2ray.ang.vm.ServerCustomConfigViewModel
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
+import com.v2ray.ang.ui.mobile.compose.V2pher
+import com.v2ray.ang.ui.mobile.compose.V2pherEditorPage
+import com.v2ray.ang.ui.mobile.compose.V2pherEyebrow
+import com.v2ray.ang.ui.mobile.compose.V2pherFormBar
+import com.v2ray.ang.ui.mobile.compose.V2pherFormHeader
+import com.v2ray.ang.ui.mobile.compose.V2pherPageMargin
+import com.v2ray.ang.ui.mobile.compose.V2pherRowDivider
 
 class ServerCustomConfigActivity : BaseComponentActivity() {
 
@@ -123,7 +123,12 @@ class ServerCustomConfigActivity : BaseComponentActivity() {
         // PattNG: the profile and its configuration are read off the main thread; until they are, the screen waits.
         val custom = opened
         if (custom == null) {
-            EditorLoading(EConfigType.CUSTOM.toString()) { finish() }
+            V2pherEditorPage(
+                eyebrow = EConfigType.CUSTOM.toString(),
+                title = if (editGuid.isEmpty()) "New server" else "Edit server",
+                onBack = { finish() },
+                isLoading = true
+            ) {}
             return
         }
         ServerCustomConfigScreen(
@@ -209,7 +214,7 @@ fun ServerCustomConfigScreen(
         textFieldState.text.toString().count { it == '\n' } + 1
     }
     val lineNumberStyle = TextStyle(
-        fontFamily = FontFamily.Monospace,
+        fontFamily = V2pher.Mono,
         fontSize = EditorConstants.FONT_SIZE,
         lineHeight = EditorConstants.LINE_HEIGHT,
     )
@@ -287,46 +292,22 @@ fun ServerCustomConfigScreen(
         }
     }
 
-    Scaffold(
-        contentWindowInsets = WindowInsets(0),
-        topBar = {
-            AppTopBar(
-                title = EConfigType.CUSTOM.toString(),
-                onBackClick = onBackClick,
-                actions = {
-                    if (showDelete) {
-                        IconButton(onClick = { showDeleteConfirm = true }) {
-                            Icon(
-                                painterResource(R.drawable.ic_delete_24dp),
-                                contentDescription = stringResource(R.string.acc_delete)
-                            )
-                        }
-                    }
-                    IconButton(onClick = {
-                        val remarksErr = remarks.isBlank()
-                        isRemarksError = remarksErr
-
-                        val hasError = remarksErr
-                        if (!hasError) {
-                            onSave(remarks, textFieldState.text.toString())
-                        }
-                    }) {
-                        Icon(
-                            painterResource(R.drawable.ic_fab_check),
-                            contentDescription = stringResource(R.string.acc_save)
-                        )
-                    }
-                }
-            )
-        },
-    ) { innerPadding ->
+    // v2pher: the page as the desktop app's editors are drawn. The configuration takes what height is left, so the
+    // header stays in place over it and the bar with Delete, Cancel and Save under it.
+    run {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
-                .consumeWindowInsets(innerPadding)
+                .background(V2pher.Ground)
+                .statusBarsPadding()
+                .navigationBarsPadding()
                 .imePadding()
         ) {
+            V2pherFormHeader(
+                eyebrow = EConfigType.CUSTOM.toString(),
+                title = if (editGuid.isEmpty()) "New server" else "Edit server",
+                onBack = onBackClick
+            )
             FormTextField(
                 label = stringResource(R.string.server_lab_remarks),
                 value = remarks,
@@ -337,10 +318,16 @@ fun ServerCustomConfigScreen(
                 isError = isRemarksError
             )
 
+            V2pherEyebrow(
+                text = "Configuration, as JSON",
+                modifier = Modifier.padding(start = V2pherPageMargin, end = V2pherPageMargin, top = 12.dp, bottom = 8.dp)
+            )
+            V2pherRowDivider()
             Box(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
+                    .background(V2pher.SurfaceLow)
             ) {
                 Row(
                     modifier = Modifier
@@ -348,7 +335,7 @@ fun ServerCustomConfigScreen(
                         .verticalScroll(verticalScroll)
                 ) {
                     val lineNumberColor =
-                        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                        V2pher.Dim.copy(alpha = 0.6f)
                     val layoutForLineNumbers = textLayoutResult
 
                     if (layoutForLineNumbers != null && layoutForLineNumbers.lineCount > 0) {
@@ -400,9 +387,9 @@ fun ServerCustomConfigScreen(
 
                     CompositionLocalProvider(
                         LocalTextSelectionColors provides TextSelectionColors(
-                            handleColor = MaterialTheme.colorScheme.secondary,
-                            backgroundColor = MaterialTheme.colorScheme.secondary.copy(
-                                alpha = 0.4f
+                            handleColor = V2pher.Text,
+                            backgroundColor = V2pher.Text.copy(
+                                alpha = 0.25f
                             )
                         )
                     ) {
@@ -418,13 +405,13 @@ fun ServerCustomConfigScreen(
                                     if (it.isFocused) focusedField = CustomEditorField.Json
                                 },
                             textStyle = TextStyle(
-                                fontFamily = FontFamily.Monospace,
+                                fontFamily = V2pher.Mono,
                                 fontSize = EditorConstants.FONT_SIZE,
                                 lineHeight = EditorConstants.LINE_HEIGHT,
-                                color = MaterialTheme.colorScheme.onSurface
+                                color = V2pher.Text
                             ),
                             lineLimits = TextFieldLineLimits.MultiLine(),
-                            cursorBrush = SolidColor(MaterialTheme.colorScheme.secondary),
+                            cursorBrush = SolidColor(V2pher.Text),
                             onTextLayout = { resultProvider ->
                                 textLayoutResult = resultProvider()
                             },
@@ -434,11 +421,11 @@ fun ServerCustomConfigScreen(
                                         Text(
                                             text = "{ }",
                                             style = TextStyle(
-                                                fontFamily = FontFamily.Monospace,
+                                                fontFamily = V2pher.Mono,
                                                 fontSize = EditorConstants.FONT_SIZE,
                                                 lineHeight = EditorConstants.LINE_HEIGHT,
-                                                color = MaterialTheme.colorScheme.onSurface.copy(
-                                                    alpha = 0.38f
+                                                color = V2pher.Dim.copy(
+                                                    alpha = 0.6f
                                                 )
                                             )
                                         )
@@ -472,7 +459,21 @@ fun ServerCustomConfigScreen(
                         .horizontalScrollbar(scrollState = horizontalScroll)
                 )
             }
-            NavigationBarsSpacer()
+            V2pherFormBar(
+                onCancel = onBackClick,
+                onSave = {
+                    val remarksErr = remarks.isBlank()
+                    isRemarksError = remarksErr
+
+                    val hasError = remarksErr
+                    if (!hasError) {
+                        onSave(remarks, textFieldState.text.toString())
+                    }
+                },
+                onDelete = if (showDelete) {
+                    { showDeleteConfirm = true }
+                } else null
+            )
         }
     }
 

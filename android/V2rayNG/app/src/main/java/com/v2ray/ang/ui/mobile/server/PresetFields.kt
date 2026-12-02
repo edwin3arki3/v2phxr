@@ -7,7 +7,6 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -26,6 +25,8 @@ import androidx.compose.ui.unit.dp
 import com.v2ray.ang.R
 import com.v2ray.ang.ui.mobile.compose.ConfirmDialog
 import com.v2ray.ang.ui.mobile.compose.FormTextField
+import com.v2ray.ang.ui.mobile.compose.V2pher
+import com.v2ray.ang.ui.mobile.compose.V2pherPageMargin
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import com.v2ray.ang.vm.pick
@@ -161,6 +162,7 @@ private fun PresetField(
                     Icon(
                         painter = painterResource(R.drawable.ic_expand_more_24dp),
                         contentDescription = stringResource(R.string.acc_choose_preset, setting),
+                        tint = V2pher.Dim,
                         modifier = Modifier.rotate(if (expanded) 180f else 0f)
                     )
                 }
@@ -170,17 +172,17 @@ private fun PresetField(
         DropdownMenu(
             expanded = expanded && enabled,
             onDismissRequest = { expanded = false },
-            offset = DpOffset(16.dp, 0.dp),
-            containerColor = MaterialTheme.colorScheme.surface
+            offset = DpOffset(V2pherPageMargin, 0.dp),
+            containerColor = V2pher.SurfaceHigh
         ) {
             DropdownMenuItem(
-                text = { Text(defaultName) },
+                text = { Text(text = defaultName, color = V2pher.Text, fontFamily = V2pher.Sans) },
                 onClick = { choose(FieldPresets.DEFAULT) }
             )
-            HorizontalDivider()
+            HorizontalDivider(color = V2pher.Edge)
             names.forEachIndexed { index, name ->
                 DropdownMenuItem(
-                    text = { Text(name) },
+                    text = { Text(text = name, color = V2pher.Text, fontFamily = V2pher.Sans) },
                     onClick = { choose(index) }
                 )
             }
