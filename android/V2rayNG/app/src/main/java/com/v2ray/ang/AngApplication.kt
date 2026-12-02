@@ -47,12 +47,13 @@ class AngApplication : Application() {
         SettingsManager.initApp(this)
 
         // v2pher: the apps chosen on the Excluded apps page go around the VPN, as on the desktop; PattNG's own default
-        // reads the choice the other way (only the chosen apps use the VPN). Set once, on a fresh install.
-        if (!MmkvManager.decodeSettingsBool("pref_v2pher_defaults_1", false)) {
-            if (!MmkvManager.decodeSettingsBool(AppConfig.PREF_PER_APP_PROXY, false)) {
+        // reads the choice the other way (only the chosen apps use the VPN). Set once, while no app is chosen yet, so
+        // that a choice already made keeps its meaning.
+        if (!MmkvManager.decodeSettingsBool("pref_v2pher_defaults_2", false)) {
+            if (MmkvManager.decodeSettingsStringSet(AppConfig.PREF_PER_APP_PROXY_SET).isNullOrEmpty()) {
                 MmkvManager.encodeSettings(AppConfig.PREF_BYPASS_APPS, true)
             }
-            MmkvManager.encodeSettings("pref_v2pher_defaults_1", true)
+            MmkvManager.encodeSettings("pref_v2pher_defaults_2", true)
         }
 
         // PattNG: the Aether cores of this process listen on the port of the settings.

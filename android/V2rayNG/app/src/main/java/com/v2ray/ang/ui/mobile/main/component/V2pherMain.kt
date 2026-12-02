@@ -789,10 +789,28 @@ private fun leakWarnings(): List<String> {
     val mode = MmkvManager.decodeSettingsString(AppConfig.PREF_MODE, AppConfig.VPN) ?: AppConfig.VPN
     if (mode != AppConfig.VPN) {
         found.add("Proxy-only mode: only apps set to use the proxy go through v2pher. Everything else leaves directly.")
-    } else if (MmkvManager.decodeSettingsBool(AppConfig.PREF_PER_APP_PROXY, false)) {
-        found.add("Some apps are set to skip the VPN. Their traffic leaves directly, with your real address.")
+    } else {
+        // With no app chosen every app uses the VPN, whichever way the list is read; see CoreVpnService
+        val count = chosenApps()
+        if (count > 0 && MmkvManager.decodeSettingsBool(AppConfig.PREF_BYPASS_APPS, false)) {
+            found.add(
+                (if (count == 1) "1 app is set" else "$count apps are set") +
+                    " to skip the VPN. Their traffic leaves directly, with your real address."
+            )
+        } else if (count > 0) {
+            found.add(
+                "Only " + (if (count == 1) "1 app uses" else "$count apps use") +
+                    " the VPN. Every other app leaves directly, with your real address."
+            )
+        }
     }
     return found
+}
+
+/** How many apps are chosen on the Excluded apps page; none while the page's switch is off. */
+private fun chosenApps(): Int {
+    if (!MmkvManager.decodeSettingsBool(AppConfig.PREF_PER_APP_PROXY, false)) return 0
+    return MmkvManager.decodeSettingsStringSet(AppConfig.PREF_PER_APP_PROXY_SET)?.size ?: 0
 }
 
 /** How the app takes traffic, in a word or two. */
@@ -803,10 +821,14 @@ private fun modeName(): String {
 
 /** The apps the connection leaves out, as the link to their screen says it. */
 private fun appsLine(): String {
-    if (!MmkvManager.decodeSettingsBool(AppConfig.PREF_PER_APP_PROXY, false)) return "Apps that skip the VPN"
-    val count = MmkvManager.decodeSettingsStringSet(AppConfig.PREF_PER_APP_PROXY_SET)?.size ?: 0
+    val count = chosenApps()
+    if (count == 0) return "No apps excluded"
     // The list is either the apps left out, or the only apps let in, see CoreVpnService
-    return if (MmkvManager.decodeSettingsBool(AppConfig.PREF_BYPASS_APPS, false)) "$count apps excluded" else "Only $count apps use the VPN"
+    return if (MmkvManager.decodeSettingsBool(AppConfig.PREF_BYPASS_APPS, false)) {
+        if (count == 1) "1 app excluded" else "$count apps excluded"
+    } else {
+        if (count == 1) "Only 1 app uses the VPN" else "Only $count apps use the VPN"
+    }
 }
 
 /**
