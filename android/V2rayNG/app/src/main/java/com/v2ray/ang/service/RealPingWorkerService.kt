@@ -51,8 +51,12 @@ class RealPingWorkerService(
     private val context: Context,
     private val guids: List<String>,
     private val onlyTcp: Boolean = false,
-    private val onEvent: (RealPingEvent) -> Unit = {}
+    private val onEvent: (RealPingEvent) -> Unit = {},
+    // v2pher: the address to open through each server; empty means the delay-test address of the settings
+    private val testUrl: String = ""
 ) {
+    private fun probeUrl(): String = testUrl.ifEmpty { SettingsManager.getDelayTestUrl() }
+
     private val job = SupervisorJob()
     private val concurrency = SettingsManager.getRealPingConcurrency()
     private val dispatcher = Executors.newFixedThreadPool(if (onlyTcp) concurrency * 2 else concurrency).asCoroutineDispatcher()
@@ -122,7 +126,7 @@ class RealPingWorkerService(
         // An Aether profile is measured through its core alone, unless its subscription chains it with
         // other hops: then it is measured as the chain it runs in, as every chained profile is.
         if (config.configType == EConfigType.AETHER && !CoreConfigContextBuilder.isChained(ProfileEntry(guid, config))) {
-            return AetherDelayTester.measure(context, guid, config, SettingsManager.getDelayTestUrl())
+            return AetherDelayTester.measure(context, guid, config, probeUrl())
         }
 
         val configResult = CoreConfigManager.getV2rayConfig4Speedtest(context, guid)
@@ -137,7 +141,7 @@ class RealPingWorkerService(
             // Its own server is not probed: it is only reachable through that core.
             return AetherDelayTester.measureVia(context, guid, aether, configResult.content) { _, _ ->
                 RealPingExecutionLimiter.run(config.configType) {
-                    CoreNativeManager.measureOutboundDelay(configResult.content, SettingsManager.getDelayTestUrl(), batch)
+                    CoreNativeManager.measureOutboundDelay(configResult.content, probeUrl(), batch)
                 }
             }
         }
@@ -157,7 +161,7 @@ class RealPingWorkerService(
         }
 
         return RealPingExecutionLimiter.run(config.configType) {
-            CoreNativeManager.measureOutboundDelay(configResult.content, SettingsManager.getDelayTestUrl(), batch)
+            CoreNativeManager.measureOutboundDelay(configResult.content, probeUrl(), batch)
         }
     }
 

@@ -169,6 +169,40 @@ fun MainScreen(
         )
     }
 
+    val onMoreMenuAction: (MainMoreMenuAction) -> Unit = { action ->
+        when (action) {
+            MainMoreMenuAction.RestartService -> onAction(MainAction.RestartService)
+            MainMoreMenuAction.DeleteAll -> showDelAllConfirm = true
+            MainMoreMenuAction.DeleteDuplicate -> showDelDuplicateConfirm = true
+            MainMoreMenuAction.DeleteInvalid -> showDelInvalidConfirm = true
+            MainMoreMenuAction.ExportAll -> onAction(MainAction.ExportAll)
+            MainMoreMenuAction.LocateSelected -> onAction(MainAction.LocateSelectedServer)
+            MainMoreMenuAction.SortByTestResults -> onAction(MainAction.SortByTestResults)
+            MainMoreMenuAction.TestAll -> onAction(MainAction.TestAllServers)
+            MainMoreMenuAction.TestAllRealPing -> onAction(MainAction.TestRealAllServers)
+            MainMoreMenuAction.UpdateSubscriptions -> showUpdateSubDialog = true
+        }
+    }
+
+    // v2pher: on the phone the servers are a page of the tabbed main screen, drawn as the desktop app draws its
+    // Servers page; the switch is on Home, and what PattNG's drawer opened is reached from there.
+    if (!showConnectBar) {
+        ServersPage(
+            uiState = uiState,
+            statusText = displayText,
+            isLoading = isLoading,
+            pagerState = pagerState,
+            mainViewModel = mainViewModel,
+            onAction = onAction,
+            onNavigate = onNavigate,
+            onMoreMenuAction = onMoreMenuAction,
+            onShareServer = { guid, profile -> shareTarget = Triple(guid, profile, false) },
+            onMoreServer = { guid, profile -> shareTarget = Triple(guid, profile, true) },
+            onRemoveServer = removeServer,
+        )
+        return
+    }
+
     ModalNavigationDrawer(
         drawerState = drawerState,
         gesturesEnabled = showConnectBar,
@@ -199,20 +233,7 @@ fun MainScreen(
                     onDonateClick = { showDonate = true },
                     onAction = onAction,
                     embedded = !showConnectBar,
-                    onMoreMenuAction = { action ->
-                        when (action) {
-                            MainMoreMenuAction.RestartService -> onAction(MainAction.RestartService)
-                            MainMoreMenuAction.DeleteAll -> showDelAllConfirm = true
-                            MainMoreMenuAction.DeleteDuplicate -> showDelDuplicateConfirm = true
-                            MainMoreMenuAction.DeleteInvalid -> showDelInvalidConfirm = true
-                            MainMoreMenuAction.ExportAll -> onAction(MainAction.ExportAll)
-                            MainMoreMenuAction.LocateSelected -> onAction(MainAction.LocateSelectedServer)
-                            MainMoreMenuAction.SortByTestResults -> onAction(MainAction.SortByTestResults)
-                            MainMoreMenuAction.TestAll -> onAction(MainAction.TestAllServers)
-                            MainMoreMenuAction.TestAllRealPing -> onAction(MainAction.TestRealAllServers)
-                            MainMoreMenuAction.UpdateSubscriptions -> showUpdateSubDialog = true
-                        }
-                    }
+                    onMoreMenuAction = onMoreMenuAction
                 )
             },
             floatingActionButton = {},
@@ -278,7 +299,9 @@ fun MainScreen(
                                 top = 0.dp,
                                 end = 0.dp,
                                 bottom = bottomBarHeight + 8.dp
-                            )
+                            ),
+                            onTestServer = { guid -> onAction(MainAction.TestServer(guid)) },
+                            siteCheck = uiState.siteCheck,
                         )
                     }
                 }

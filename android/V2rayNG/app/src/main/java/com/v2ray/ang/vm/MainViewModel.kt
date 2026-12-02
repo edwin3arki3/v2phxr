@@ -25,11 +25,14 @@ import com.v2ray.ang.extension.isComplexType
 import com.v2ray.ang.extension.matchesPattern
 import com.v2ray.ang.extension.moveItem
 import com.v2ray.ang.handler.AngConfigManager
+import com.v2ray.ang.handler.SiteAddress
+import com.v2ray.ang.handler.SiteCheck
 import com.v2ray.ang.ui.mobile.main.MainAction
 import com.v2ray.ang.ui.mobile.main.MainServiceEvent
 import com.v2ray.ang.ui.mobile.main.MainStatus
 import com.v2ray.ang.ui.mobile.main.MainTestRequests
 import com.v2ray.ang.ui.mobile.main.MainUiState
+import com.v2ray.ang.ui.mobile.main.SiteCheckUiState
 import com.v2ray.ang.ui.mobile.main.component.ServerGroupUiState
 import com.v2ray.ang.ui.mobile.main.component.ServerRowUiModel
 import com.v2ray.ang.ui.mobile.main.component.aetherProtocolLabels
@@ -164,6 +167,9 @@ class MainViewModel(
     private val testRequests = MainTestRequests()
     private var bulkTestJob: Job? = null
 
+    // v2pher: the id of the bulk test that is a site check, see [testAllRealPing]; null when none runs.
+    private var siteRequestId: String? = null
+
     private val initialPageReady = CompletableDeferred<Unit>()
 
     /**
@@ -257,6 +263,7 @@ class MainViewModel(
                 if (testRequests.completeBulk(event.requestId) != null) {
                     cancelPendingTestResults()
                     resetTestStatus()
+                    if (event.requestId == siteRequestId) endSiteRun()
                 }
             }
 
@@ -279,6 +286,18 @@ class MainViewModel(
     private suspend fun flushPendingTestResults(request: MainTestRequests.Bulk) {
         if (pendingTestResults.isEmpty()) return
         if (testRequests.bulk?.id != request.id) return
+
+        // v2pher: what a site check found is kept in the UI state alone, see SiteCheckUiState: the servers keep the
+        // delays the ordinary test stored for them.
+        if (request.id == siteRequestId) {
+            val answers = pendingTestResults.toMap()
+            pendingTestResults.clear()
+            _uiState.update { state ->
+                val site = state.siteCheck ?: return@update state
+                state.copy(siteCheck = site.copy(delays = site.delays + answers))
+            }
+            return
+        }
 
         val updates = cacheMutex.withLock {
             val drained = pendingTestResults.toMap()
@@ -360,6 +379,9 @@ class MainViewModel(
             MainAction.RefreshGroups -> setupGroupTab(forceRefresh = true)
             MainAction.TestAllServers -> testAllRealPing(true)
             MainAction.TestRealAllServers -> testAllRealPing()
+            is MainAction.TestServer -> testAllRealPing(onlyGuid = action.guid)
+            is MainAction.CheckSite -> checkSite(action.address)
+            MainAction.EndSiteCheck -> endSiteCheck()
             MainAction.CancelTesting -> cancelAllPing()
             MainAction.RemoveAllServers -> removeAllServerAsync()
             MainAction.RemoveDuplicateServers -> removeDuplicateServerAsync()
@@ -1006,7 +1028,36 @@ class MainViewModel(
         testRequests.invalidateCurrent()
         cancelPendingTestResults()
         resetTestStatus()
+        endSiteRun()
         cancelAllPingService()
+    }
+
+    /** v2pher: the site check runs no longer, finished or stopped; what it found stays shown, see [endSiteCheck]. */
+    private fun endSiteRun() {
+        siteRequestId = null
+        _uiState.update { state ->
+            val site = state.siteCheck
+            if (site == null || !site.running) state else state.copy(siteCheck = site.copy(running = false))
+        }
+    }
+
+    /**
+     * v2pher: asks every server shown to open the site at [address], as typed; an address that is none is left
+     * alone, which the page says before it asks, see SiteCheck.normalise.
+     */
+    private fun checkSite(address: String) {
+        val site = SiteCheck.normalise(address)
+        if (site.isValid) testAllRealPing(site = site)
+    }
+
+    /**
+     * v2pher: back to the ordinary test. The desktop app tests the servers again, having put the site's delays in
+     * place of theirs; here a site check stores nothing, so the delays the ordinary test found are still there and
+     * are shown again as they are.
+     */
+    private fun endSiteCheck() {
+        if (siteRequestId != null) cancelAllPing()
+        _uiState.update { it.copy(siteCheck = null) }
     }
 
     private fun resetTestStatus() {
@@ -1019,48 +1070,75 @@ class MainViewModel(
         }
     }
 
-    fun testAllRealPing(onlyTcp: Boolean = false) {
+    /**
+     * Tests the servers shown. v2pher: with a [site], the same test asks each of them to open that site instead of
+     * the delay-test address, and what it finds is kept in [MainUiState.siteCheck] and not on the servers, whose
+     * stored delays stay; with [onlyGuid], the one server it names is tested alone, for the site being checked when
+     * one is.
+     */
+    fun testAllRealPing(onlyTcp: Boolean = false, site: SiteAddress? = null, onlyGuid: String? = null) {
         cancelAllPing()
         val groupId = uiState.value.selectedGroupId
         val servers = currentServers()
         if (servers.isEmpty()) {
             return
         }
-        val serverGuids = servers.map { it.guid }
-        mutableServerGroupState(groupId).update { current ->
-            current.copy(
-                servers = current.servers.map { server ->
-                    if (server.testDelayMillis == 0L) server
-                    else server.copy(testDelayMillis = 0L)
-                },
-                rows = current.rows.map { row ->
-                    if (row.testDelayMillis == 0L) row
-                    else row.copy(testDelayMillis = 0L)
-                }
-            )
+        val shownGuids = servers.map { it.guid }
+        val serverGuids = if (onlyGuid == null) shownGuids else shownGuids.filter { it == onlyGuid }
+        if (serverGuids.isEmpty()) {
+            return
+        }
+        val checkedSite = uiState.value.siteCheck
+        val siteState = when {
+            // What the last check found says nothing about this site
+            site != null -> SiteCheckUiState(url = site.url, host = site.host, groupId = groupId)
+            onlyGuid != null && !onlyTcp && checkedSite != null && checkedSite.groupId == groupId ->
+                checkedSite.copy(delays = checkedSite.delays - onlyGuid, running = true)
+            // The ordinary test of every server ends a site check
+            else -> null
+        }
+        val resetGuids = serverGuids.toHashSet()
+        if (siteState == null) {
+            mutableServerGroupState(groupId).update { current ->
+                current.copy(
+                    servers = current.servers.map { server ->
+                        if (server.guid !in resetGuids || server.testDelayMillis == 0L) server
+                        else server.copy(testDelayMillis = 0L)
+                    },
+                    rows = current.rows.map { row ->
+                        if (row.guid !in resetGuids || row.testDelayMillis == 0L) row
+                        else row.copy(testDelayMillis = 0L)
+                    }
+                )
+            }
         }
         val request = testRequests.beginBulk(groupId)
+        siteRequestId = if (siteState != null) request.id else null
         val message = TestServiceMessage(
             key = AppConfig.MSG_MEASURE_CONFIG_START,
             subscriptionId = groupId,
-            serverGuids = if (uiState.value.searchQuery.isNotEmpty()) serverGuids else emptyList(),
-            onlyTcp = onlyTcp
+            serverGuids = if (onlyGuid != null || uiState.value.searchQuery.isNotEmpty()) serverGuids else emptyList(),
+            onlyTcp = onlyTcp,
+            testUrl = siteState?.url.orEmpty()
         )
         _uiState.update {
             it.copy(
                 isTesting = true,
-                status = MainStatus.Testing
+                status = MainStatus.Testing,
+                siteCheck = siteState
             )
         }
         bulkTestJob = viewModelScope.launch {
-            withContext(ioDispatcher) {
-                clearAllTestDelayResults(serverGuids)
-                val resetGuids = serverGuids.toHashSet()
-                cacheMutex.withLock {
-                    groupDataCache[groupId]?.let { cached ->
-                        groupDataCache[groupId] = cached.map { server ->
-                            if (server.guid !in resetGuids || server.testDelayMillis == 0L) server
-                            else server.copy(testDelayMillis = 0L)
+            // v2pher: a site check stores no delays, so it clears none either
+            if (siteState == null) {
+                withContext(ioDispatcher) {
+                    clearAllTestDelayResults(serverGuids)
+                    cacheMutex.withLock {
+                        groupDataCache[groupId]?.let { cached ->
+                            groupDataCache[groupId] = cached.map { server ->
+                                if (server.guid !in resetGuids || server.testDelayMillis == 0L) server
+                                else server.copy(testDelayMillis = 0L)
+                            }
                         }
                     }
                 }
@@ -1085,6 +1163,11 @@ class MainViewModel(
     private fun onTestsFinished(requestId: String) {
         if (testRequests.completeBulk(requestId) == null) return
         resetTestStatus()
+        // v2pher: a site check stored nothing, so there is nothing to read anew
+        if (requestId == siteRequestId) {
+            endSiteRun()
+            return
+        }
         viewModelScope.launch(ioDispatcher) {
             cacheMutex.withLock { groupDataCache.clear() }
             reloadAllGroups(_uiState.value.groups.map { it.id })

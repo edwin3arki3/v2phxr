@@ -39,7 +39,23 @@ data class MainUiState(
      * PattNG: a move of a profile the storage refused, still to be told, by a number of its own, so that a refusal set
      * again right after the last one was told is told too; null when none, see [MainAction.MoveRefusalShown].
      */
-    val moveRefusal: Int? = null
+    val moveRefusal: Int? = null,
+    /** v2pher: the site being checked across the servers; null while the ordinary test is in use. */
+    val siteCheck: SiteCheckUiState? = null
+)
+
+/**
+ * v2pher: "Check a site": the servers of the group [groupId] are asked to open [url], by the test that measures
+ * their delays, with that address in place of the delay-test one. What each server made of it is kept here and
+ * nowhere else: [delays] has the milliseconds the site took through a server, below one when it did not answer, and
+ * no entry while the server has not answered. The delays the ordinary test stored are left as they were.
+ */
+data class SiteCheckUiState(
+    val url: String,
+    val host: String,
+    val groupId: String,
+    val delays: Map<String, Long> = emptyMap(),
+    val running: Boolean = true,
 )
 
 /**
@@ -55,6 +71,18 @@ sealed interface MainAction {
     data object TestCurrentServer : MainAction
     data object TestAllServers : MainAction
     data object TestRealAllServers : MainAction
+
+    /** v2pher: the real-delay test of the one server [guid] names; while a site is checked, of that site through it. */
+    data class TestServer(val guid: String) : MainAction
+
+    /**
+     * v2pher: asks every server shown to open the site at [address], as typed: the test of [TestRealAllServers],
+     * with the site's address as the one to open, see [SiteCheckUiState]. An address that is none is not asked for.
+     */
+    data class CheckSite(val address: String) : MainAction
+
+    /** v2pher: ends the site check: the cards show what the ordinary test found again. */
+    data object EndSiteCheck : MainAction
     data object CancelTesting : MainAction
     data object RemoveAllServers : MainAction
     data object RemoveDuplicateServers : MainAction
